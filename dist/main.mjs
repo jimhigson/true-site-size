@@ -32934,7 +32934,8 @@ var runJourney = async (steps, {
           }
         } else if (step.row !== void 0) {
           const marks = step.marks ?? [step.mark];
-          const deadline = Date.now() + markTimeoutMs;
+          const rowMarkTimeoutMs = step.markTimeoutMs ?? markTimeoutMs;
+          const deadline = Date.now() + rowMarkTimeoutMs;
           for (const mark of marks) {
             const markTime = await waitForMark(
               mark,
@@ -32942,7 +32943,7 @@ var runJourney = async (steps, {
             );
             if (markTime === null) {
               throw new Error(
-                `mark "${mark}" not seen within ${formatDuration(markTimeoutMs)}`
+                `mark "${mark}" not seen within ${formatDuration(rowMarkTimeoutMs)}`
               );
             }
           }
@@ -33127,7 +33128,7 @@ var removeBaseWorktree = (workspace, dir) => {
 };
 
 // src/main.ts
-var measureVersion = false ? "source" : "25fda3211d2c";
+var measureVersion = false ? "source" : "1796677250cd";
 var input = (name, fallback, { allowEmpty = false } = {}) => {
   const v = process.env[`INPUT_${name.toUpperCase().replaceAll("-", "_")}`];
   if (v === void 0) return fallback;
@@ -33258,8 +33259,11 @@ var main = async () => {
   };
   const configHash = createHash2("sha256").update(
     JSON.stringify({
-      // `chart` only picks what the history draws, not what's measured
-      steps: config.steps.map(({ chart: _, ...step }) => step),
+      // `chart` only picks what the history draws, and `markTimeoutMs` only
+      // how long to wait, not what's measured
+      steps: config.steps.map(
+        ({ chart: _, markTimeoutMs: __, ...step }) => step
+      ),
       compression: config.compression,
       compressionLevel: config.compressionLevel,
       runs: config.runs,

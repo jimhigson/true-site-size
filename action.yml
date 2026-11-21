@@ -20,7 +20,9 @@ inputs:
       settles; {row: name, marks: [m1, m2]} waits for all the named marks,
       for apps whose readiness is several independently-loading parts. A row
       may carry emoji to badge it in the comment (eg {row: menu, mark:
-      menu-ready, emoji: "🎮"}) instead of the auto-assigned colour circle.
+      menu-ready, emoji: "🎮"}) instead of the auto-assigned colour circle,
+      and markTimeoutMs to wait longer (or shorter) for its marks than
+      mark-timeout-ms.
       {startAgain: name} relaunches the browser cold (empty cache) so one
       journey can measure several apps served from the same build: rows after
       it accumulate as a new visit with its own cumulative Σ rows and total;

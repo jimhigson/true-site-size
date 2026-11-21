@@ -242,6 +242,7 @@ journey: |
 | `{ "script": "..." }` | evaluate in the page, awaited if it returns a promise — the escape hatch |
 | `{ "row": name, "mark": markName }` | wait for the `performance.mark`, let the network settle, close the segment as a comment row |
 | `{ "row": name, "marks": [m1, m2] }` | as `mark`, but waits for *all* the named marks - for apps whose readiness is several independently-loading parts |
+| `{ "row": name, "mark": markName, "markTimeoutMs": 300000 }` | on any `row`, `markTimeoutMs` waits this long for its mark(s) instead of `mark-timeout-ms` - for one unusually slow row, without loosening the rest. Not part of the config hash, so changing it keeps the history charted together |
 | `{ "row": name, "mark": markName, "emoji": "🎮" }` | on any `row`, `emoji` badges it in the comment (everywhere the row is named) instead of the auto-assigned colour circle — the same field works on a `scenarios` entry |
 | `{ "startAgain": name }` | relaunch the browser **cold** (empty cache, as if a new user arrived) — the rows that follow accumulate as a new *visit* with its own Σ rows and its own bolded total, so one journey (and one build) can measure several apps served from the same `serve-dir`. `name` (or `true` for nameless) labels the visit's total; as the journey's *first* step it just names the first visit |
 

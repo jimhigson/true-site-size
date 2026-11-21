@@ -93,6 +93,10 @@ export interface JourneyStep {
   mark?: string | undefined;
   /** the performance marks a row waits on (all must fire) */
   marks?: string[];
+  /** on a `row` step, how long to wait for its mark(s), in place of the
+   *  `mark-timeout-ms` input - for a row whose app work is unusually slow.
+   *  Left out of the config hash */
+  markTimeoutMs?: number;
   /** relaunch the browser cold (empty cache) - subsequent rows accumulate as
    *  a new visit with its own total; a string names the visit. As the first
    *  step it just names the journey's first visit */

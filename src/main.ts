@@ -226,8 +226,11 @@ const main = async () => {
   const configHash = createHash("sha256")
     .update(
       JSON.stringify({
-        // `chart` only picks what the history draws, not what's measured
-        steps: config.steps.map(({ chart: _, ...step }) => step),
+        // `chart` only picks what the history draws, and `markTimeoutMs` only
+        // how long to wait, not what's measured
+        steps: config.steps.map(
+          ({ chart: _, markTimeoutMs: __, ...step }) => step,
+        ),
         compression: config.compression,
         compressionLevel: config.compressionLevel,
         runs: config.runs,

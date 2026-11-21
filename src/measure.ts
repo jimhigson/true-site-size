@@ -561,7 +561,8 @@ export const runJourney = async (
           // a row always carries one of mark/marks, so the single-mark
           // fallback is non-null
           const marks = step.marks ?? [step.mark!];
-          const deadline = Date.now() + markTimeoutMs;
+          const rowMarkTimeoutMs = step.markTimeoutMs ?? markTimeoutMs;
+          const deadline = Date.now() + rowMarkTimeoutMs;
           for (const mark of marks) {
             const markTime = await waitForMark(
               mark,
@@ -569,7 +570,7 @@ export const runJourney = async (
             );
             if (markTime === null) {
               throw new Error(
-                `mark "${mark}" not seen within ${formatDuration(markTimeoutMs)}`,
+                `mark "${mark}" not seen within ${formatDuration(rowMarkTimeoutMs)}`,
               );
             }
           }
