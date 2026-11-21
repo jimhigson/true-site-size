@@ -97,6 +97,11 @@ export interface JourneyStep {
    *  `mark-timeout-ms` input - for a row whose app work is unusually slow.
    *  Left out of the config hash */
   markTimeoutMs?: number;
+  /** on a `row` step, a commit (sha or tag) the row needs: a ref that doesn't
+   *  contain it skips the row, and the row's own steps since the previous
+   *  row, rather than waiting out a mark it never sets. Left out of the
+   *  config hash - refs that have the commit measure the row unchanged */
+  since?: string;
   /** relaunch the browser cold (empty cache) - subsequent rows accumulate as
    *  a new visit with its own total; a string names the visit. As the first
    *  step it just names the journey's first visit */

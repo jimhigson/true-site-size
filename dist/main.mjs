@@ -33135,6 +33135,49 @@ var input = (name, fallback, { allowEmpty = false } = {}) => {
   if (v === "" && !allowEmpty) return fallback;
   return v;
 };
+var checkoutContains = (checkoutDir, since) => {
+  if (runQuiet("git rev-parse --is-shallow-repository", checkoutDir) === "true") {
+    run("git fetch --unshallow --tags origin", checkoutDir);
+  }
+  try {
+    runQuiet(`git rev-parse --verify --quiet ${since}^{commit}`, checkoutDir);
+  } catch {
+    run(`git fetch --tags origin ${since}`, checkoutDir);
+  }
+  try {
+    runQuiet(`git merge-base --is-ancestor ${since} HEAD`, checkoutDir);
+    return true;
+  } catch (e) {
+    if (e.status === 1) return false;
+    throw new Error(`could not tell whether ${checkoutDir} contains ${since}`, {
+      cause: e
+    });
+  }
+};
+var stepsMeasurableIn = (steps, checkoutDir) => {
+  const kept = [];
+  let rowSteps = [];
+  for (const step of steps) {
+    if (step.row === void 0) {
+      if (step.startAgain !== void 0) {
+        kept.push(...rowSteps, step);
+        rowSteps = [];
+      } else {
+        rowSteps.push(step);
+      }
+      continue;
+    }
+    if (step.since === void 0 || checkoutContains(checkoutDir, step.since)) {
+      kept.push(...rowSteps, step);
+    } else {
+      console.log(
+        `[true-site-size] row "${step.row}" skipped: ${checkoutDir} predates ${step.since}`
+      );
+    }
+    rowSteps = [];
+  }
+  return [...kept, ...rowSteps];
+};
 var buildAndMeasure = async (checkoutDir, config) => {
   if (config.installCommand) run(config.installCommand, checkoutDir);
   if (config.buildCommand) run(config.buildCommand, checkoutDir);
@@ -33145,7 +33188,7 @@ var buildAndMeasure = async (checkoutDir, config) => {
   const disk = config.measureDisk ? diskSizes(serveDir, config.compression, config.compressionLevel) : null;
   const server = await serve(serveDir, config.compression, config.compressionLevel);
   try {
-    const steps = config.steps.map(
+    const steps = stepsMeasurableIn(config.steps, checkoutDir).map(
       (s) => s.goto !== void 0 ? { ...s, goto: new URL(s.goto, server.origin).href } : s
     );
     const results = await measure(steps, config);
@@ -33259,10 +33302,11 @@ var main = async () => {
   };
   const configHash = createHash2("sha256").update(
     JSON.stringify({
-      // `chart` only picks what the history draws, and `markTimeoutMs` only
-      // how long to wait, not what's measured
+      // `chart` only picks what the history draws, `markTimeoutMs` only how
+      // long to wait, and `since` only which refs skip a row, not what's
+      // measured
       steps: config.steps.map(
-        ({ chart: _, markTimeoutMs: __, ...step }) => step
+        ({ chart: _, markTimeoutMs: __, since: ___, ...step }) => step
       ),
       compression: config.compression,
       compressionLevel: config.compressionLevel,

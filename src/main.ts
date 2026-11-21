@@ -19,7 +19,7 @@ import {
 } from "./history.ts";
 import { formatHistory } from "./historyChart.ts";
 import { chromeMajorVersion, measure } from "./measure.ts";
-import { run } from "./run.ts";
+import { run, runQuiet } from "./run.ts";
 import { assertCompressionSupported, diskSizes, serve } from "./serve.ts";
 import {
   addBaseWorktree,
@@ -62,6 +62,64 @@ const input = (
   return v;
 };
 
+/**
+ * whether the checkout's HEAD contains `since` (a sha or tag). Ancestry can't
+ * be answered from a truncated history, so a shallow ci checkout is deepened
+ * first
+ */
+const checkoutContains = (checkoutDir: string, since: string): boolean => {
+  if (runQuiet("git rev-parse --is-shallow-repository", checkoutDir) === "true") {
+    run("git fetch --unshallow --tags origin", checkoutDir);
+  }
+  try {
+    runQuiet(`git rev-parse --verify --quiet ${since}^{commit}`, checkoutDir);
+  } catch {
+    run(`git fetch --tags origin ${since}`, checkoutDir);
+  }
+  try {
+    runQuiet(`git merge-base --is-ancestor ${since} HEAD`, checkoutDir);
+    return true;
+  } catch (e) {
+    // exit status 1 is git's "no"; anything else is a failure to answer
+    if ((e as { status?: number }).status === 1) return false;
+    throw new Error(`could not tell whether ${checkoutDir} contains ${since}`, {
+      cause: e,
+    });
+  }
+};
+
+/**
+ * the journey without the rows this checkout predates (see `since`), each
+ * dropped together with its own steps since the previous row
+ */
+const stepsMeasurableIn = (
+  steps: JourneyStep[],
+  checkoutDir: string,
+): JourneyStep[] => {
+  const kept: JourneyStep[] = [];
+  let rowSteps: JourneyStep[] = [];
+  for (const step of steps) {
+    if (step.row === undefined) {
+      if (step.startAgain !== undefined) {
+        kept.push(...rowSteps, step);
+        rowSteps = [];
+      } else {
+        rowSteps.push(step);
+      }
+      continue;
+    }
+    if (step.since === undefined || checkoutContains(checkoutDir, step.since)) {
+      kept.push(...rowSteps, step);
+    } else {
+      console.log(
+        `[true-site-size] row "${step.row}" skipped: ${checkoutDir} predates ${step.since}`,
+      );
+    }
+    rowSteps = [];
+  }
+  return [...kept, ...rowSteps];
+};
+
 /** build a checkout and measure all scenarios against its served output */
 const buildAndMeasure = async (
   checkoutDir: string,
@@ -81,7 +139,7 @@ const buildAndMeasure = async (
     : null;
   const server = await serve(serveDir, config.compression, config.compressionLevel);
   try {
-    const steps = config.steps.map((s) =>
+    const steps = stepsMeasurableIn(config.steps, checkoutDir).map((s) =>
       s.goto !== undefined ?
         { ...s, goto: new URL(s.goto, server.origin).href }
       : s,
@@ -226,10 +284,11 @@ const main = async () => {
   const configHash = createHash("sha256")
     .update(
       JSON.stringify({
-        // `chart` only picks what the history draws, and `markTimeoutMs` only
-        // how long to wait, not what's measured
+        // `chart` only picks what the history draws, `markTimeoutMs` only how
+        // long to wait, and `since` only which refs skip a row, not what's
+        // measured
         steps: config.steps.map(
-          ({ chart: _, markTimeoutMs: __, ...step }) => step,
+          ({ chart: _, markTimeoutMs: __, since: ___, ...step }) => step,
         ),
         compression: config.compression,
         compressionLevel: config.compressionLevel,
