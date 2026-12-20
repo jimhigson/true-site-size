@@ -18,6 +18,7 @@ type JourneyOptions = Pick<
   | "settleTimeoutMs"
   | "ignorePatterns"
   | "ignoreLowPriority"
+  | "chromeArgs"
 >;
 /** measure runs a journey several times: the journey options plus the count */
 type MeasureOptions = JourneyOptions & Pick<Config, "runs">;
@@ -62,7 +63,7 @@ export const chromeMajorVersion = () =>
   /(\d+)\./.exec(execFileSync(findChrome(), ["--version"]).toString())?.[1] ??
   "unknown";
 
-const launchChrome = async () => {
+const launchChrome = async (chromeArgs: string[]) => {
   const userDataDir = mkdtempSync(join(tmpdir(), "true-site-size-"));
   const child = spawn(
     findChrome(),
@@ -78,8 +79,7 @@ const launchChrome = async () => {
       "--disable-sync",
       "--metrics-recording-only",
       "--mute-audio",
-      // ci runners have a small /dev/shm which can crash renderers
-      "--disable-dev-shm-usage",
+      ...chromeArgs,
       // trust (not merely ignore) the measurement server's self-signed cert:
       // spki pinning keeps chrome's http cache enabled, where a blanket
       // ignore-certificate-errors would disable caching for the origin and
@@ -184,9 +184,10 @@ export const runJourney = async (
     settleTimeoutMs,
     ignorePatterns,
     ignoreLowPriority,
+    chromeArgs,
   }: JourneyOptions,
 ): Promise<RowResult[]> => {
-  const chrome = await launchChrome();
+  const chrome = await launchChrome(chromeArgs);
   const client = await CDP({ port: chrome.port });
   const { Network, Page, Runtime, Input, Target } = client;
   const results: RowResult[] = [];
@@ -671,6 +672,7 @@ export const measure = async (
     settleTimeoutMs,
     ignorePatterns,
     ignoreLowPriority,
+    chromeArgs,
   }: MeasureOptions,
 ): Promise<RowResult[]> => {
   const visits = splitIntoVisits(steps);
@@ -685,6 +687,7 @@ export const measure = async (
           settleTimeoutMs,
           ignorePatterns,
           ignoreLowPriority,
+          chromeArgs,
         }),
       );
     }

@@ -394,6 +394,7 @@ fully-successful base measurements are cached; the branch stores failures too
 | `minimum-change-threshold` | `1` | deltas below this many bytes show as unchanged (as compressed-size-action) |
 | `ignore-url-patterns` | `[]` | JSON array of regexes excluded from counts |
 | `ignore-low-priority` | `false` | exclude `fetch()`es made with `priority: "low"` (speculative preloads) from counts |
+| `chrome-args` | `[]` | JSON array of extra flags Chrome is launched with, eg `["--enable-unsafe-swiftshader"]` for WebGL on gpu-less runners, `["--disable-dev-shm-usage"]` in a container with a small `/dev/shm` |
 | `settle-ms` | `1500` | network quiet required after each mark |
 | `mark-timeout-ms` | `60000` | per-row wait for the mark |
 | `step-timeout-ms` | `20000` | per-step cap, eg a click target appearing |
@@ -413,8 +414,10 @@ fully-successful base measurements are cached; the branch stores failures too
 | `github-token` | `${{ github.token }}` | for the comment |
 
 Requires a Chrome/Chromium on the runner (preinstalled on GitHub's Ubuntu
-runners; override with `CHROME_PATH`). Needs `pull-requests: write` permission
-for the comment.
+runners; override with `CHROME_PATH`). Pages using WebGL need
+`chrome-args: '["--enable-unsafe-swiftshader"]'` on gpu-less runners such as
+GitHub's, so Chrome renders WebGL in software. Needs `pull-requests: write`
+permission for the comment.
 
 ## Environment variables
 

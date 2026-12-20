@@ -188,6 +188,7 @@ const main = async () => {
     ignorePatterns: JSON.parse(input("ignore-url-patterns", "[]")),
     // fetch()es made with priority "low" are logged but not counted
     ignoreLowPriority: input("ignore-low-priority", "false") === "true",
+    chromeArgs: JSON.parse(input("chrome-args", "[]")),
     settleMs: Number(input("settle-ms", "1500")),
     markTimeoutMs: Number(input("mark-timeout-ms", "60000")),
     baseRefs: JSON.parse(input("base-refs", "[]")),
@@ -312,6 +313,7 @@ const main = async () => {
       JSON.stringify({
         configHash,
         chrome: chromeMajorVersion(),
+        chromeArgs: config.chromeArgs,
         measureVersion,
         storeVersion: config.storeVersion,
       }),
