@@ -201,6 +201,8 @@ export interface Config {
   /** a commit range (A..B) or count (N) to measure into the history, instead
    *  of a normal head-vs-base run; empty for a normal run */
   backfill: string;
+  /** fail the step when a head row can't be measured (after commenting) */
+  failOnUnmeasured: boolean;
   token: string;
 }
 

@@ -33256,6 +33256,7 @@ var main = async () => {
     storeVersion: input("store-version", "1"),
     releaseTagPattern: input("release-tag-pattern", "^v?\\d+\\.\\d+\\.\\d+$"),
     backfill: input("backfill", ""),
+    failOnUnmeasured: input("fail-on-unmeasured", "false") === "true",
     token: input("github-token", process.env["GITHUB_TOKEN"] ?? "")
   };
   if (config.backfill && !config.historyBranch) {
@@ -33612,6 +33613,13 @@ var main = async () => {
   const outputFile = process.env["TRUE_SITE_SIZE_OUTPUT_FILE"];
   if (outputFile) {
     writeFileSync(outputFile, body);
+  }
+  const unmeasured = head.filter((r) => r.error);
+  if (config.failOnUnmeasured && unmeasured.length > 0) {
+    console.error(
+      `[true-site-size] failing (fail-on-unmeasured): head could not measure ${unmeasured.map((r) => `"${r.name}" (${r.error})`).join(", ")}`
+    );
+    process.exitCode = 1;
   }
 };
 main().catch((e) => {
