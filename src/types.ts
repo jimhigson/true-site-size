@@ -175,6 +175,8 @@ export interface Config {
   timeoutMs: number;
   ignorePatterns: string[];
   ignoreLowPriority: boolean;
+  /** extra flags chrome is launched with, eg for the runner's environment */
+  chromeArgs: string[];
   settleMs: number;
   markTimeoutMs: number;
   baseRefs: string[];
