@@ -200,6 +200,13 @@ inputs:
       re-measure everything - eg after a one-off failure (a network blip
       during install) was stored, or after fixing a cause outside the config.
     default: "1"
+  fail-on-unmeasured:
+    description: >
+      fail the step when head can't measure a row (eg the app never emits its
+      mark), so a required check blocks the merge. The comment is still
+      posted first, saying which rows and why. Base refs failing never fail
+      the step.
+    default: "false"
   backfill:
     description: >
       measure past commits into history-branch instead of the usual
@@ -259,4 +266,5 @@ runs:
         INPUT_RELEASE_TAG_PATTERN: ${{ inputs.release-tag-pattern }}
         INPUT_BACKFILL: ${{ inputs.backfill }}
         INPUT_STORE_VERSION: ${{ inputs.store-version }}
+        INPUT_FAIL_ON_UNMEASURED: ${{ inputs.fail-on-unmeasured }}
         INPUT_GITHUB_TOKEN: ${{ inputs.github-token }}

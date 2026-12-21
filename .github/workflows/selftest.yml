@@ -21,6 +21,8 @@ jobs:
           build-command: ""
           serve-dir: fixtures/site
           comment: "false"
+          # the fixture must measure every row
+          fail-on-unmeasured: "true"
           runs: "2"
           compression: ${{ matrix.compression }}
           # exercise the multi-ref base path (fetch + worktree + per-ref column)

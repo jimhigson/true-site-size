@@ -410,6 +410,7 @@ fully-successful base measurements are cached; the branch stores failures too
 | `history-branch` | `""` | orphan branch recording each default-branch commit's sizes, charted in the comment; empty disables |
 | `history-length` | `30` | how many recorded commits the history chart shows |
 | `store-version` | `1` | part of the key stored measurements are reused under - bump it to re-measure everything, eg after a one-off failure was stored |
+| `fail-on-unmeasured` | `false` | fail the step (after commenting) when head can't measure a row, so a required check blocks the merge; base refs failing never fail it |
 | `backfill` | `""` | measure a range (`A..B`) or count (`N`) of past commits into `history-branch` instead of reporting |
 | `github-token` | `${{ github.token }}` | for the comment |
 
