@@ -158,8 +158,8 @@ the newest point, and a collapsed table linking each commit and its PR.
   bytes - the measured config, Chrome's major version and the measuring code.
   A base ref with an exact hit is read back instead of built and measured: on a
   typical PR the default branch's tip and release tags already are, so only the
-  PR's head is built. The comment notes each reused base with when it was
-  measured (`♻️ v1.4.0 measurements based on data previously gathered at …`).
+  PR's head is built. The comment lists each reused base (♻️) with when it
+  was measured.
   A miss builds the base as before and stores it for next time - failures
   included: rows that missed their marks, or a base that couldn't be built at
   all (shown as `could not be measured … (recorded …, not tried again)`).

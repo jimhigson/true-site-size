@@ -31825,10 +31825,17 @@ ${entries.join("\n\n")}
   const comparedNote = bases.length === 0 ? `
 ${noBaseNote}` : "";
   const reused = bases.filter((b) => b.measuredAt && b.results);
-  const reusedNote = reused.length ? `
-<sub>\u267B\uFE0F ${reused.map(
-    (b) => `${b.url ? `[${b.ref}](${b.url})` : `\`${b.ref}\``} measurements based on data previously gathered at ${b.measuredAt.slice(0, 16).replace("T", " ")} UTC`
-  ).join("; ")} - same commit and measurement setup, so not rebuilt</sub>` : "";
+  const reusedNote = reused.length ? (
+    // blank lines around it, or markdown runs the list into its neighbours
+    `
+
+<sub>\u267B\uFE0F measurements reused from earlier runs - same commit and measurement setup, so not rebuilt:</sub>
+
+${reused.map(
+      (b) => `- <sub>${b.url ? `[${b.ref}](${b.url})` : `\`${b.ref}\``} gathered at ${b.measuredAt.slice(0, 16).replace("T", " ")} UTC</sub>`
+    ).join("\n")}
+`
+  ) : "";
   const breakdowns = bases.map(breakdownFor).join("");
   const detailsBlocks = collapsibleBreakdown && breakdowns ? `
 <details><summary>\u{1F50D} changed files, per ref and row</summary>

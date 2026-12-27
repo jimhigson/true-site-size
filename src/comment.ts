@@ -363,12 +363,13 @@ export const formatComment = (
   const reused = bases.filter((b) => b.measuredAt && b.results);
   const reusedNote =
     reused.length ?
-      `\n<sub>♻️ ${reused
+      // blank lines around it, or markdown runs the list into its neighbours
+      `\n\n<sub>♻️ measurements reused from earlier runs - same commit and measurement setup, so not rebuilt:</sub>\n\n${reused
         .map(
           (b) =>
-            `${b.url ? `[${b.ref}](${b.url})` : `\`${b.ref}\``} measurements based on data previously gathered at ${b.measuredAt!.slice(0, 16).replace("T", " ")} UTC`,
+            `- <sub>${b.url ? `[${b.ref}](${b.url})` : `\`${b.ref}\``} gathered at ${b.measuredAt!.slice(0, 16).replace("T", " ")} UTC</sub>`,
         )
-        .join("; ")} - same commit and measurement setup, so not rebuilt</sub>`
+        .join("\n")}\n`
     : "";
 
   // per-file breakdown grouped under a heading per base ref - or, collapsed,
