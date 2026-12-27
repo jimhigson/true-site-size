@@ -124,7 +124,9 @@ inputs:
       JSON array of refs to compare against (defaults to the PR base branch).
       Each becomes its own column in the comment, linked to the exact commit
       and annotated with git describe. eg ["main", "v1.4.0"] compares the PR
-      against both main and a release tag.
+      against both main and a release tag. A stacked PR (one targeting another
+      open PR's branch) also gets a column for the PR below it, listed here or
+      not.
     default: "[]"
   comment:
     description: post/update a PR comment with the results
@@ -177,7 +179,7 @@ inputs:
       orphan branch (created on first write) that records each commit's sizes,
       charted in the comment as a timeline. A push to the default branch
       appends its head (the workflow needs contents: write); PR runs chart
-      their head as the newest point. Each commit's full measurement is stored
+      their head as the newest point, after any PRs it's stacked on. Each commit's full measurement is stored
       there too, keyed by commit, config, Chrome major version and measuring
       code - a base ref with an exact hit is reused instead of rebuilt, and the
       comment says when it was measured. Empty disables history.

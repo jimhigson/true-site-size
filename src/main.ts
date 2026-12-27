@@ -14,6 +14,8 @@ import {
   historyEntry,
   historyFileFor,
   mergeEntries,
+  mergePrEntries,
+  prsFileFor,
   readHistory,
   remoteTags,
 } from "./history.ts";
@@ -21,6 +23,7 @@ import { formatHistory } from "./historyChart.ts";
 import { chromeMajorVersion, measure } from "./measure.ts";
 import { run, runQuiet } from "./run.ts";
 import { assertCompressionSupported, diskSizes, serve } from "./serve.ts";
+import { mergedHead, mergedOnto, prsBelow } from "./stack.ts";
 import {
   addBaseWorktree,
   baseComparisonBlocker,
@@ -34,6 +37,7 @@ import type {
   HistoryEntry,
   JourneyStep,
   RowResult,
+  StackedPr,
 } from "./types.ts";
 
 /**
@@ -462,20 +466,50 @@ const main = async () => {
   }
 
   const prBase = event.pull_request?.base?.ref;
-  // explicit base-refs, else the PR base as a single ref. Each is measured and
-  // shown as its own column. Outside a PR (or with neither), or where the
-  // workspace bars measuring a base at all, head stands alone.
+  const serverUrl = process.env["GITHUB_SERVER_URL"];
+  const repo = process.env["GITHUB_REPOSITORY"];
+  const apiUrl = process.env["GITHUB_API_URL"] ?? "https://api.github.com";
+
+  // a PR that targets another PR's branch is stacked on it. Knowing the stack
+  // only adds to the report, so failing to read it just warns
+  let stackBelow: StackedPr[] = [];
+  if (!baseSkippedReason && prBase && prBase !== defaultBranch && repo && config.token) {
+    try {
+      stackBelow = await prsBelow(prBase, { apiUrl, repo, token: config.token });
+    } catch (e) {
+      console.warn(
+        `[true-site-size] could not look for a PR stack: ${(e as Error).message}`,
+      );
+    }
+  }
+  const prBelow = stackBelow.at(-1);
+  if (prBelow) {
+    console.log(
+      `[true-site-size] stacked on ${stackBelow.map((pr) => `#${pr.number}`).join(", ")} - also comparing against #${prBelow.number}, the PR below`,
+    );
+  }
+
+  // explicit base-refs, else the PR base as a single ref - which for a stacked
+  // PR is the default branch its stack is headed for, since the PR below gets
+  // a column of its own. Each is measured and shown as its own column. Outside
+  // a PR (or with neither), or where the workspace bars measuring a base at
+  // all, head stands alone.
   const compareRefs =
     baseSkippedReason ? []
-    : config.baseRefs.length ? config.baseRefs
+    : config.baseRefs.length ? config.baseRefs.filter((ref) => ref !== prBelow?.branch)
+    : prBelow ? [defaultBranch]
     : prBase ? [prBase]
     : [];
 
-  const serverUrl = process.env["GITHUB_SERVER_URL"];
-  const repo = process.env["GITHUB_REPOSITORY"];
-
-  /** fetch, identify and measure one base ref; never throws */
-  const measureBaseRef = async (ref: string): Promise<BaseRef> => {
+  /**
+   * fetch, identify and measure one base ref; never throws. `at` names the
+   * commit to measure when it isn't the ref's tip, and `describe` replaces git
+   * describe's annotation of the column
+   */
+  const measureBaseRef = async (
+    ref: string,
+    { at = ref, describe }: { at?: string; describe?: string } = {},
+  ): Promise<BaseRef> => {
     const base: BaseRef = { ref, sha: null, describe: null, url: null };
 
     // resolve the ref first: a bad ref name or fetch failure marks just this
@@ -483,7 +517,7 @@ const main = async () => {
     // `git describe` name the ref relative to the nearest release tag (eg
     // main -> v1.4.0-4-gabc123); the build only needs the tip
     try {
-      run(`git fetch --tags --depth=100 origin ${ref}`, workspace);
+      run(`git fetch --tags --depth=100 origin ${at}`, workspace);
       base.sha = execSync("git rev-parse FETCH_HEAD", { cwd: workspace })
         .toString()
         .trim();
@@ -495,11 +529,13 @@ const main = async () => {
       return base;
     }
     try {
-      base.describe = execSync("git describe --tags FETCH_HEAD", {
-        cwd: workspace,
-      })
-        .toString()
-        .trim();
+      base.describe =
+        describe ??
+        execSync("git describe --tags FETCH_HEAD", {
+          cwd: workspace,
+        })
+          .toString()
+          .trim();
     } catch {
       // no tag reachable within the fetched history - the linked sha stands in
     }
@@ -606,6 +642,14 @@ const main = async () => {
   };
 
   const bases: BaseRef[] = [];
+  // the PR below comes first: against it, the delta is this PR's own doing
+  const belowBase =
+    prBelow &&
+    (await measureBaseRef(prBelow.branch, {
+      at: mergedOnto(workspace, event.pull_request.head.sha) ?? prBelow.branch,
+      describe: `#${prBelow.number}, below in the stack`,
+    }));
+  if (belowBase) bases.push(belowBase);
   for (const ref of compareRefs) {
     bases.push(await measureBaseRef(ref));
   }
@@ -642,6 +686,83 @@ const main = async () => {
         );
         entries = mergeEntries(entries, [headEntry]);
       }
+
+      // a PR's head is recorded too, apart from the default branch's history,
+      // for the PRs stacked on it: their charts plot it, and the next one up
+      // compares against it. A fork's run can't write, so doesn't try
+      const prsFile = prsFileFor(config.commentKey);
+      const prEntries: HistoryEntry[] = [];
+      const measuredPr = event.pull_request;
+      const measuredHeadSha =
+        // only when the PR's merge commit is what was checked out and measured
+        (
+          measuredPr &&
+          runQuiet("git rev-parse HEAD", workspace) === sha &&
+          mergedOnto(workspace, measuredPr.head.sha)
+        ) ?
+          (measuredPr.head.sha as string)
+        : null;
+      if (headEntry && measuredHeadSha) {
+        prEntries.push({
+          ...headEntry,
+          pr: measuredPr.number,
+          subject: measuredPr.title,
+          prHead: measuredHeadSha,
+        });
+      }
+      const belowEntry: HistoryEntry | null =
+        prBelow && belowBase?.sha && belowBase.results ?
+          {
+            ...historyEntry(workspace, belowBase.sha, configHash, {
+              results: belowBase.results,
+              disk: belowBase.disk ?? null,
+            }),
+            pr: prBelow.number,
+            subject: prBelow.title,
+            // the PR below may have been pushed to since this run's merge
+            // commit was made, so its head is read from what was measured
+            prHead:
+              belowBase.sha === prBelow.headSha ?
+                prBelow.headSha
+              : (mergedHead(workspace, belowBase.sha) ?? belowBase.sha),
+          }
+        : null;
+      if (belowEntry) prEntries.push(belowEntry);
+      if (prEntries.length && measuredPr?.head.repo?.full_name === repo) {
+        try {
+          appendHistory(
+            workspace,
+            config.historyBranch,
+            prsFile,
+            prEntries,
+            measuredHeadSha ?
+              {
+                [resultFileFor(sha!, storeKey)]: {
+                  results: head,
+                  disk: headDisk,
+                  measuredAt: new Date().toISOString(),
+                },
+              }
+            : {},
+            mergePrEntries,
+          );
+        } catch (e) {
+          console.warn(
+            `[true-site-size] could not record this PR on ${config.historyBranch}: ${(e as Error).message}`,
+          );
+        }
+      }
+
+      const recordedPrs =
+        prBelow ? readHistory(workspace, config.historyBranch, prsFile) : [];
+      const stackMeasurements = stackBelow.map((pr) => ({
+        pr,
+        entry:
+          pr === prBelow && belowEntry ?
+            belowEntry
+          : recordedPrs.find((e) => e.pr === pr.number && e.configHash === configHash),
+      }));
+
       historySection = formatHistory(entries, isDefaultPush ? null : headEntry, {
         configHash,
         length: config.historyLength,
@@ -653,6 +774,19 @@ const main = async () => {
         commentKey: config.commentKey,
         isRelease: (tag) => new RegExp(config.releaseTagPattern).test(tag),
         releases: config.historyReleases,
+        ...(prBelow && {
+          stack: {
+            entries: stackMeasurements.flatMap(({ entry }) => entry ?? []),
+            outdated: new Set(
+              stackMeasurements
+                .filter(({ pr, entry }) => entry && entry.prHead !== pr.headSha)
+                .map(({ pr }) => pr.number),
+            ),
+            unmeasured: stackMeasurements
+              .filter(({ entry }) => !entry)
+              .map(({ pr }) => pr.number),
+          },
+        }),
         charted: {
           visits: new Set(head.filter((r) => r.visitChart).map((r) => r.visit ?? 0)),
           rows: new Map(
@@ -692,7 +826,7 @@ const main = async () => {
       repo: process.env["GITHUB_REPOSITORY"]!,
       issueNumber,
       commentKey: config.commentKey,
-      apiUrl: process.env["GITHUB_API_URL"] ?? "https://api.github.com",
+      apiUrl,
     });
     console.log("[true-site-size] comment posted");
   }

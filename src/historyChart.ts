@@ -24,6 +24,15 @@ export interface HistoryChartOptions {
   isRelease: (tag: string) => boolean;
   /** how many releases the releases chart shows */
   releases: number;
+  /** for a stacked PR, the PRs below it - absent when the head isn't stacked */
+  stack?: {
+    /** the measured ones, lowest first */
+    entries: HistoryEntry[];
+    /** numbers of those last measured before their latest push */
+    outdated: Set<number>;
+    /** numbers of those with no measurement to chart */
+    unmeasured: number[];
+  };
 }
 
 /**
@@ -43,6 +52,9 @@ const palette = [
   "#ec4899",
   "#14b8a6",
 ];
+
+/** the part of a line that is the head's stack */
+const stackColour = { hex: "#14b8a6", name: "teal" };
 
 /** a plotted quantity: its legend name and how to read it from a point */
 interface Series {
@@ -128,6 +140,8 @@ const chartFor = (
   points: HistoryEntry[],
   xLabels: string[],
   tagsAt: (string | undefined)[],
+  /** index of the first point in the head's stack; points.length for none */
+  stackFrom: number,
 ) => {
   const raw = points.map(series.valueOf);
   const firstIndex = raw.findIndex((v) => v !== undefined);
@@ -158,6 +172,20 @@ const chartFor = (
     ].filter(Boolean);
     return labels.length ? `${v} ${mq(labels.join(" "))}` : `${v}`;
   });
+  // mermaid colours whole lines, and a line can stop short but not start late.
+  // So the stack's line runs the full width underneath, and the default
+  // branch's is drawn over it as far as the stack. Each point's label goes on
+  // the line that shows there
+  const lines =
+    stackFrom >= points.length ? [{ colour, values }]
+    : stackFrom === 0 ? [{ colour: stackColour.hex, values }]
+    : [
+        {
+          colour: stackColour.hex,
+          values: values.map((v, i) => (i < stackFrom ? `${kb[i]}` : v)),
+        },
+        { colour, values: values.slice(0, stackFrom) },
+      ];
   const change = first ? ((latest - first) / first) * 100 : 0;
   const title = `${series.name}: ${formatBytes(latest)} (${signedPct(change)} since ${xLabels[firstIndex]})`;
 
@@ -172,13 +200,13 @@ config:
       labelRotation: 45
   themeVariables:
     xyChart:
-      plotColorPalette: "${colour}"
+      plotColorPalette: "${lines.map((l) => l.colour).join(", ")}"
 ---
 xychart-beta
   title ${mq(title)}
   x-axis [${xLabels.map(mq).join(", ")}]
   y-axis "kB" ${yMin} --> ${yMax}
-  line [${values.join(", ")}]
+${lines.map((l) => `  line [${l.values.join(", ")}]`).join("\n")}
 \`\`\``;
 };
 
@@ -203,7 +231,8 @@ export const formatHistory = (
   const recorded = comparable
     .slice(lastReleaseIndex === -1 ? 0 : lastReleaseIndex)
     .slice(-opts.length);
-  const points = head ? [...recorded, head] : recorded;
+  const stackEntries = opts.stack?.entries ?? [];
+  const points = [...recorded, ...stackEntries, ...(head ? [head] : [])];
   const heading = `### 📈 history${opts.commentKey ? ` (${opts.commentKey})` : ""}`;
   const otherConfigNote =
     otherConfig ?
@@ -230,7 +259,11 @@ export const formatHistory = (
   const tagsOf = (e: HistoryEntry) => (e === head ? [] : (opts.tags.get(e.sha) ?? []));
   /** a chart per charted series over these points; labelTags puts the tag
    *  names on the line as well as the axis (redundant when every point is one) */
-  const chartsOver = (over: HistoryEntry[], labelTags: boolean) => {
+  const chartsOver = (
+    over: HistoryEntry[],
+    labelTags: boolean,
+    stackFrom = over.length,
+  ) => {
     const tagsAt = over.map((e) => tagsOf(e).join(", ") || undefined);
     // x labels must be unique for mermaid to place each point on its own band
     const xLabels = over.map((e, i) =>
@@ -248,6 +281,7 @@ export const formatHistory = (
             over,
             xLabels,
             labelTags ? tagsAt : over.map(() => undefined),
+            stackFrom,
           ) ||
           `<sub>${sr.name}: fewer than two of these commits measured it, so there's no line to draw</sub>`,
       )
@@ -280,11 +314,15 @@ export const formatHistory = (
       : `#${e.pr}`;
     const tags = e === head ? "" : (opts.tags.get(e.sha) ?? []).map((t) => `🏷️ ${t}`).join(" ");
     const message = e === head ? "" : cell(truncate(e.subject.replace(/\s*\(#\d+\)\s*$/, ""), 60));
+    const inStack =
+      !stackEntries.includes(e) ? ""
+      : opts.stack!.outdated.has(e.pr!) ? "🥞 *(before its latest push)*"
+      : "🥞";
     const values = columns.map((c) => {
       const v = c.valueOf(e);
       return v === undefined ? "✗" : formatBytes(v);
     });
-    return `| ${[commit, pr, [tags, message].filter(Boolean).join(" "), ...values].join(" | ")} |`;
+    return `| ${[commit, pr, [tags, inStack, message].filter(Boolean).join(" "), ...values].join(" | ")} |`;
   });
   const header = ["commit", "PR", "message", ...columns.map((c) => c.name)];
   const errored = points.filter((e) => e.error || e.rows.some((r) => r.error));
@@ -292,15 +330,31 @@ export const formatHistory = (
     errored.length ?
       `\n<sub>✗ marks where a line starts a gap - ${errored.length} commit(s) with something unmeasured, shown ✗ in the table. A line is drawn level across its gap, since the chart needs a value at every commit</sub>`
     : "";
+  const prLink = (n: number) => {
+    const url = opts.prUrl(n);
+    return url ? `[#${n}](${url})` : `#${n}`;
+  };
+  const stackNotes =
+    opts.stack ?
+      [
+        `\n\n<sub>🥞 the ${stackColour.name} end of the line is this PR's stack, lowest PR first</sub>`,
+        opts.stack.outdated.size ?
+          `\n<sub>measured before their latest push: ${[...opts.stack.outdated].map(prLink).join(", ")}</sub>`
+        : "",
+        opts.stack.unmeasured.length ?
+          `\n<sub>in the stack but not measured yet, so not shown: ${opts.stack.unmeasured.map(prLink).join(", ")} - each appears once its own run has recorded it</sub>`
+        : "",
+      ].join("")
+    : "";
 
   return `
 ${heading}
 
 Bytes per commit on \`${opts.defaultBranch}\`, each chart's axis fitted to its own range. 🏷️ marks tags; the table has every size.
 
-#### ${releaseName && lastReleaseIndex !== -1 && comparable.length - lastReleaseIndex <= opts.length ? `since ${releaseName}` : `last ${recorded.length} commits`}${head ? ` and ${opts.headLabel}` : ""}
+#### ${releaseName && lastReleaseIndex !== -1 && comparable.length - lastReleaseIndex <= opts.length ? `since ${releaseName}` : `last ${recorded.length} commits`}${head ? `${opts.stack ? ", then the stack up to" : " and"} ${opts.headLabel}` : ""}
 
-${chartsOver(points, true)}
+${chartsOver(points, true, opts.stack ? recorded.length : points.length)}${stackNotes}
 ${releasesSection}${erroredNote}${otherConfigNote}
 
 <details><summary>commits</summary>

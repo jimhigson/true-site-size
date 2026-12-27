@@ -26,6 +26,11 @@ const historyRef = "refs/true-site-size/history";
 export const historyFileFor = (commentKey: string) =>
   `history${commentKey ? `-${commentKey.replace(/[^\w.-]+/g, "_")}` : ""}.json`;
 
+/** the file for a comment-key's open PRs, each PR's latest measurement - kept
+ *  out of the history proper, which holds only the default branch's commits */
+export const prsFileFor = (commentKey: string) =>
+  historyFileFor(commentKey).replace(/^history/, "prs");
+
 /** the history can outgrow execSync's 1MB default output buffer */
 const gitOut = (cmd: string, cwd: string, input?: string) =>
   execSync(cmd, {
@@ -109,6 +114,24 @@ export const mergeEntries = (
   return [...byKey.values()].sort((a, z) => a.date.localeCompare(z.date));
 };
 
+/**
+ * fold PR entries into recorded ones, keeping one per PR and config: the one
+ * whose merge commit is newest, so a slow or re-run job for an old push can't
+ * replace a newer push's
+ */
+export const mergePrEntries = (
+  existing: HistoryEntry[],
+  added: HistoryEntry[],
+) => {
+  const byKey = new Map<string, HistoryEntry>();
+  for (const e of [...existing, ...added]) {
+    const key = `${e.pr}:${e.configHash}`;
+    const recorded = byKey.get(key);
+    if (!recorded || e.date >= recorded.date) byKey.set(key, e);
+  }
+  return [...byKey.values()].sort((a, z) => a.date.localeCompare(z.date));
+};
+
 /** one entry per line, so the branch's git log diffs read as added commits */
 const serialise = (entries: HistoryEntry[]) =>
   `{"version":1,"entries":[\n${entries.map((e) => JSON.stringify(e)).join(",\n")}\n]}\n`;
@@ -132,11 +155,12 @@ export const appendHistory = (
   file: string,
   added: HistoryEntry[],
   results: Record<string, BuiltResult> = {},
+  merge: typeof mergeEntries = mergeEntries,
 ) => {
   const attempts = 5;
   for (let attempt = 1; ; attempt++) {
     const tip = fetchHistoryTip(workspace, branch);
-    const entries = mergeEntries(entriesAt(workspace, tip, file), added);
+    const entries = merge(entriesAt(workspace, tip, file), added);
     const blob = gitOut("git hash-object -w --stdin", workspace, serialise(entries));
     const root =
       tip ? gitOut(`git ls-tree ${tip}`, workspace).split("\n").filter(Boolean) : [];

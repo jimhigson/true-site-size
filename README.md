@@ -74,6 +74,20 @@ hardcoding it, resolve it in a prior step:
 Omitting `base-refs` falls back to the PR's base branch (a single column), so
 existing single-ref setups need nothing.
 
+### Stacked PRs
+
+A PR that targets another open PR's branch is stacked on it, and gets one more
+column, first in the table: the PR directly below it. So the table shows both
+what this PR changes by itself and, against `main` or whatever `base-refs`
+names, what the whole stack up to here changes. There's nothing to configure,
+and `base-refs` needn't name the PR below. (With `base-refs` empty, a stacked
+PR compares against the PR below and the default branch.)
+
+Stacks are found by following each PR's base branch, so it doesn't matter which
+tool made them. With `history-branch` set, the PR below is usually already
+measured by its own run and isn't rebuilt, and the history chart continues
+through the stack - see below.
+
 ## Keeping a long-lived PR's report fresh (eg a release PR)
 
 A `pull_request` run only re-measures when *that PR's own branch* is pushed — it
@@ -135,7 +149,8 @@ the newest point, and a collapsed table linking each commit and its PR.
 
 - **Where it's stored:** an orphan branch of your repo (created on the first
   write), one json file per `comment-key`. A push to the default branch appends
-  its head's sizes; PR runs read it, so PRs from forks still see the chart.
+  its head's sizes, and a PR's run stores its own for the PRs stacked on it;
+  PRs from forks only read it, so they still see the chart.
   The workflow needs `contents: write` for runs to record.
 - **Bases are reused, not rebuilt:** each commit's full measurement (every
   row's request log and the disk file list) is stored on the branch too, under
@@ -168,6 +183,14 @@ the newest point, and a collapsed table linking each commit and its PR.
   `history-releases` releases side by side - each with the PR's head as the
   newest point. Releases are tags matching `release-tag-pattern` (semver by
   default); backfill `releases:6` to measure them.
+- **Stacks:** for a [stacked PR](#stacked-prs), the commits chart carries on
+  past the default branch through each PR below it and up to the PR itself,
+  with that part of the line in teal. Each PR's run records its latest
+  measurement on the history branch (`prs.json`, apart from the default
+  branch's history) for the PRs above it to chart. PRs in the stack that
+  haven't been measured yet are left out and listed under the chart, as are any
+  whose measurement predates their latest push. The releases chart is as for
+  any other PR.
 - **Comparability:** only commits measured under the same config (journey,
   compression, build command…) are charted together. Change the journey and
   the chart restarts; backfill to re-measure the past under the new config.
@@ -400,7 +423,7 @@ fully-successful base measurements are cached; the branch stores failures too
 | `step-timeout-ms` | `20000` | per-step cap, eg a click target appearing |
 | `settle-timeout-ms` | `30000` | cap on settling; errors with in-flight urls named |
 | `timeout-ms` | `900000` | whole-action watchdog |
-| `base-refs` | PR base | JSON array of refs to compare against, each its own column (linked + `git describe`'d), eg `["main", "v1.4.0"]`; empty uses the PR base branch |
+| `base-refs` | PR base | JSON array of refs to compare against, each its own column (linked + `git describe`'d), eg `["main", "v1.4.0"]`; empty uses the PR base branch. A stacked PR also gets a column for the PR below it |
 | `strip-hash` | vite-style | regex stripped from filenames for per-file matching; `""` disables |
 | `comment` | `true` | post/update the PR comment |
 | `pr-number` | event PR | PR number to comment on; set it to comment from a non-PR event (eg a push to main updating an open release PR) |

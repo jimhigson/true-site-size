@@ -31,18 +31,18 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
   mod
 ));
 
-// node_modules/chrome-remote-interface/lib/defaults.js
+// ../../../../../../../Users/jim/dev/true-site-size/node_modules/.pnpm/chrome-remote-interface@0.33.3/node_modules/chrome-remote-interface/lib/defaults.js
 var require_defaults = __commonJS({
-  "node_modules/chrome-remote-interface/lib/defaults.js"(exports, module) {
+  "../../../../../../../Users/jim/dev/true-site-size/node_modules/.pnpm/chrome-remote-interface@0.33.3/node_modules/chrome-remote-interface/lib/defaults.js"(exports, module) {
     "use strict";
     module.exports.HOST = "localhost";
     module.exports.PORT = 9222;
   }
 });
 
-// node_modules/chrome-remote-interface/lib/external-request.js
+// ../../../../../../../Users/jim/dev/true-site-size/node_modules/.pnpm/chrome-remote-interface@0.33.3/node_modules/chrome-remote-interface/lib/external-request.js
 var require_external_request = __commonJS({
-  "node_modules/chrome-remote-interface/lib/external-request.js"(exports, module) {
+  "../../../../../../../Users/jim/dev/true-site-size/node_modules/.pnpm/chrome-remote-interface@0.33.3/node_modules/chrome-remote-interface/lib/external-request.js"(exports, module) {
     "use strict";
     var dns = __require("dns");
     var util = __require("util");
@@ -80,9 +80,9 @@ var require_external_request = __commonJS({
   }
 });
 
-// node_modules/chrome-remote-interface/lib/protocol.json
+// ../../../../../../../Users/jim/dev/true-site-size/node_modules/.pnpm/chrome-remote-interface@0.33.3/node_modules/chrome-remote-interface/lib/protocol.json
 var require_protocol = __commonJS({
-  "node_modules/chrome-remote-interface/lib/protocol.json"(exports, module) {
+  "../../../../../../../Users/jim/dev/true-site-size/node_modules/.pnpm/chrome-remote-interface@0.33.3/node_modules/chrome-remote-interface/lib/protocol.json"(exports, module) {
     module.exports = {
       version: {
         major: "1",
@@ -27956,9 +27956,9 @@ Example URLs: http://www.google.com/file.html -> "google.com"
   }
 });
 
-// node_modules/chrome-remote-interface/lib/devtools.js
+// ../../../../../../../Users/jim/dev/true-site-size/node_modules/.pnpm/chrome-remote-interface@0.33.3/node_modules/chrome-remote-interface/lib/devtools.js
 var require_devtools = __commonJS({
-  "node_modules/chrome-remote-interface/lib/devtools.js"(exports, module) {
+  "../../../../../../../Users/jim/dev/true-site-size/node_modules/.pnpm/chrome-remote-interface@0.33.3/node_modules/chrome-remote-interface/lib/devtools.js"(exports, module) {
     "use strict";
     var http = __require("http");
     var https = __require("https");
@@ -28071,9 +28071,9 @@ var require_devtools = __commonJS({
   }
 });
 
-// node_modules/ws/lib/constants.js
+// ../../../../../../../Users/jim/dev/true-site-size/node_modules/.pnpm/ws@7.5.11/node_modules/ws/lib/constants.js
 var require_constants = __commonJS({
-  "node_modules/ws/lib/constants.js"(exports, module) {
+  "../../../../../../../Users/jim/dev/true-site-size/node_modules/.pnpm/ws@7.5.11/node_modules/ws/lib/constants.js"(exports, module) {
     "use strict";
     module.exports = {
       BINARY_TYPES: ["nodebuffer", "arraybuffer", "fragments"],
@@ -28087,9 +28087,9 @@ var require_constants = __commonJS({
   }
 });
 
-// node_modules/ws/lib/buffer-util.js
+// ../../../../../../../Users/jim/dev/true-site-size/node_modules/.pnpm/ws@7.5.11/node_modules/ws/lib/buffer-util.js
 var require_buffer_util = __commonJS({
-  "node_modules/ws/lib/buffer-util.js"(exports, module) {
+  "../../../../../../../Users/jim/dev/true-site-size/node_modules/.pnpm/ws@7.5.11/node_modules/ws/lib/buffer-util.js"(exports, module) {
     "use strict";
     var { EMPTY_BUFFER } = require_constants();
     function concat(list, totalLength) {
@@ -28164,9 +28164,9 @@ var require_buffer_util = __commonJS({
   }
 });
 
-// node_modules/ws/lib/limiter.js
+// ../../../../../../../Users/jim/dev/true-site-size/node_modules/.pnpm/ws@7.5.11/node_modules/ws/lib/limiter.js
 var require_limiter = __commonJS({
-  "node_modules/ws/lib/limiter.js"(exports, module) {
+  "../../../../../../../Users/jim/dev/true-site-size/node_modules/.pnpm/ws@7.5.11/node_modules/ws/lib/limiter.js"(exports, module) {
     "use strict";
     var kDone = Symbol("kDone");
     var kRun = Symbol("kRun");
@@ -28214,9 +28214,9 @@ var require_limiter = __commonJS({
   }
 });
 
-// node_modules/ws/lib/permessage-deflate.js
+// ../../../../../../../Users/jim/dev/true-site-size/node_modules/.pnpm/ws@7.5.11/node_modules/ws/lib/permessage-deflate.js
 var require_permessage_deflate = __commonJS({
-  "node_modules/ws/lib/permessage-deflate.js"(exports, module) {
+  "../../../../../../../Users/jim/dev/true-site-size/node_modules/.pnpm/ws@7.5.11/node_modules/ws/lib/permessage-deflate.js"(exports, module) {
     "use strict";
     var zlib2 = __require("zlib");
     var bufferUtil = require_buffer_util();
@@ -28591,9 +28591,9 @@ var require_permessage_deflate = __commonJS({
   }
 });
 
-// node_modules/ws/lib/validation.js
+// ../../../../../../../Users/jim/dev/true-site-size/node_modules/.pnpm/ws@7.5.11/node_modules/ws/lib/validation.js
 var require_validation = __commonJS({
-  "node_modules/ws/lib/validation.js"(exports, module) {
+  "../../../../../../../Users/jim/dev/true-site-size/node_modules/.pnpm/ws@7.5.11/node_modules/ws/lib/validation.js"(exports, module) {
     "use strict";
     function isValidStatusCode(code) {
       return code >= 1e3 && code <= 1014 && code !== 1004 && code !== 1005 && code !== 1006 || code >= 3e3 && code <= 4999;
@@ -28647,9 +28647,9 @@ var require_validation = __commonJS({
   }
 });
 
-// node_modules/ws/lib/receiver.js
+// ../../../../../../../Users/jim/dev/true-site-size/node_modules/.pnpm/ws@7.5.11/node_modules/ws/lib/receiver.js
 var require_receiver = __commonJS({
-  "node_modules/ws/lib/receiver.js"(exports, module) {
+  "../../../../../../../Users/jim/dev/true-site-size/node_modules/.pnpm/ws@7.5.11/node_modules/ws/lib/receiver.js"(exports, module) {
     "use strict";
     var { Writable } = __require("stream");
     var PerMessageDeflate = require_permessage_deflate();
@@ -29194,9 +29194,9 @@ var require_receiver = __commonJS({
   }
 });
 
-// node_modules/ws/lib/sender.js
+// ../../../../../../../Users/jim/dev/true-site-size/node_modules/.pnpm/ws@7.5.11/node_modules/ws/lib/sender.js
 var require_sender = __commonJS({
-  "node_modules/ws/lib/sender.js"(exports, module) {
+  "../../../../../../../Users/jim/dev/true-site-size/node_modules/.pnpm/ws@7.5.11/node_modules/ws/lib/sender.js"(exports, module) {
     "use strict";
     var net = __require("net");
     var tls = __require("tls");
@@ -29555,9 +29555,9 @@ var require_sender = __commonJS({
   }
 });
 
-// node_modules/ws/lib/event-target.js
+// ../../../../../../../Users/jim/dev/true-site-size/node_modules/.pnpm/ws@7.5.11/node_modules/ws/lib/event-target.js
 var require_event_target = __commonJS({
-  "node_modules/ws/lib/event-target.js"(exports, module) {
+  "../../../../../../../Users/jim/dev/true-site-size/node_modules/.pnpm/ws@7.5.11/node_modules/ws/lib/event-target.js"(exports, module) {
     "use strict";
     var Event = class {
       /**
@@ -29692,9 +29692,9 @@ var require_event_target = __commonJS({
   }
 });
 
-// node_modules/ws/lib/extension.js
+// ../../../../../../../Users/jim/dev/true-site-size/node_modules/.pnpm/ws@7.5.11/node_modules/ws/lib/extension.js
 var require_extension = __commonJS({
-  "node_modules/ws/lib/extension.js"(exports, module) {
+  "../../../../../../../Users/jim/dev/true-site-size/node_modules/.pnpm/ws@7.5.11/node_modules/ws/lib/extension.js"(exports, module) {
     "use strict";
     var tokenChars = [
       0,
@@ -29982,9 +29982,9 @@ var require_extension = __commonJS({
   }
 });
 
-// node_modules/ws/lib/websocket.js
+// ../../../../../../../Users/jim/dev/true-site-size/node_modules/.pnpm/ws@7.5.11/node_modules/ws/lib/websocket.js
 var require_websocket = __commonJS({
-  "node_modules/ws/lib/websocket.js"(exports, module) {
+  "../../../../../../../Users/jim/dev/true-site-size/node_modules/.pnpm/ws@7.5.11/node_modules/ws/lib/websocket.js"(exports, module) {
     "use strict";
     var EventEmitter = __require("events");
     var https = __require("https");
@@ -30763,9 +30763,9 @@ var require_websocket = __commonJS({
   }
 });
 
-// node_modules/ws/lib/stream.js
+// ../../../../../../../Users/jim/dev/true-site-size/node_modules/.pnpm/ws@7.5.11/node_modules/ws/lib/stream.js
 var require_stream = __commonJS({
-  "node_modules/ws/lib/stream.js"(exports, module) {
+  "../../../../../../../Users/jim/dev/true-site-size/node_modules/.pnpm/ws@7.5.11/node_modules/ws/lib/stream.js"(exports, module) {
     "use strict";
     var { Duplex } = __require("stream");
     function emitClose(stream) {
@@ -30878,9 +30878,9 @@ var require_stream = __commonJS({
   }
 });
 
-// node_modules/ws/lib/websocket-server.js
+// ../../../../../../../Users/jim/dev/true-site-size/node_modules/.pnpm/ws@7.5.11/node_modules/ws/lib/websocket-server.js
 var require_websocket_server = __commonJS({
-  "node_modules/ws/lib/websocket-server.js"(exports, module) {
+  "../../../../../../../Users/jim/dev/true-site-size/node_modules/.pnpm/ws@7.5.11/node_modules/ws/lib/websocket-server.js"(exports, module) {
     "use strict";
     var EventEmitter = __require("events");
     var http = __require("http");
@@ -31199,9 +31199,9 @@ var require_websocket_server = __commonJS({
   }
 });
 
-// node_modules/ws/index.js
+// ../../../../../../../Users/jim/dev/true-site-size/node_modules/.pnpm/ws@7.5.11/node_modules/ws/index.js
 var require_ws = __commonJS({
-  "node_modules/ws/index.js"(exports, module) {
+  "../../../../../../../Users/jim/dev/true-site-size/node_modules/.pnpm/ws@7.5.11/node_modules/ws/index.js"(exports, module) {
     "use strict";
     var WebSocket = require_websocket();
     WebSocket.createWebSocketStream = require_stream();
@@ -31212,9 +31212,9 @@ var require_ws = __commonJS({
   }
 });
 
-// node_modules/chrome-remote-interface/lib/api.js
+// ../../../../../../../Users/jim/dev/true-site-size/node_modules/.pnpm/chrome-remote-interface@0.33.3/node_modules/chrome-remote-interface/lib/api.js
 var require_api = __commonJS({
-  "node_modules/chrome-remote-interface/lib/api.js"(exports, module) {
+  "../../../../../../../Users/jim/dev/true-site-size/node_modules/.pnpm/chrome-remote-interface@0.33.3/node_modules/chrome-remote-interface/lib/api.js"(exports, module) {
     "use strict";
     function arrayToObject(parameters) {
       const keyValue = {};
@@ -31295,9 +31295,9 @@ var require_api = __commonJS({
   }
 });
 
-// node_modules/chrome-remote-interface/lib/chrome.js
+// ../../../../../../../Users/jim/dev/true-site-size/node_modules/.pnpm/chrome-remote-interface@0.33.3/node_modules/chrome-remote-interface/lib/chrome.js
 var require_chrome = __commonJS({
-  "node_modules/chrome-remote-interface/lib/chrome.js"(exports, module) {
+  "../../../../../../../Users/jim/dev/true-site-size/node_modules/.pnpm/chrome-remote-interface@0.33.3/node_modules/chrome-remote-interface/lib/chrome.js"(exports, module) {
     "use strict";
     var EventEmitter = __require("events");
     var util = __require("util");
@@ -31557,9 +31557,9 @@ var require_chrome = __commonJS({
   }
 });
 
-// node_modules/chrome-remote-interface/index.js
+// ../../../../../../../Users/jim/dev/true-site-size/node_modules/.pnpm/chrome-remote-interface@0.33.3/node_modules/chrome-remote-interface/index.js
 var require_chrome_remote_interface = __commonJS({
-  "node_modules/chrome-remote-interface/index.js"(exports, module) {
+  "../../../../../../../Users/jim/dev/true-site-size/node_modules/.pnpm/chrome-remote-interface@0.33.3/node_modules/chrome-remote-interface/index.js"(exports, module) {
     "use strict";
     var EventEmitter = __require("events");
     var dns = __require("dns");
@@ -31971,6 +31971,7 @@ var runQuiet = (cmd, cwd) => execSync(cmd, { cwd, stdio: "pipe" }).toString().tr
 // src/history.ts
 var historyRef = "refs/true-site-size/history";
 var historyFileFor = (commentKey) => `history${commentKey ? `-${commentKey.replace(/[^\w.-]+/g, "_")}` : ""}.json`;
+var prsFileFor = (commentKey) => historyFileFor(commentKey).replace(/^history/, "prs");
 var gitOut = (cmd, cwd, input2) => execSync2(cmd, {
   cwd,
   input: input2,
@@ -32015,6 +32016,15 @@ var mergeEntries = (existing, added) => {
   for (const e of added) byKey.set(keyOf(e), e);
   return [...byKey.values()].sort((a, z) => a.date.localeCompare(z.date));
 };
+var mergePrEntries = (existing, added) => {
+  const byKey = /* @__PURE__ */ new Map();
+  for (const e of [...existing, ...added]) {
+    const key = `${e.pr}:${e.configHash}`;
+    const recorded = byKey.get(key);
+    if (!recorded || e.date >= recorded.date) byKey.set(key, e);
+  }
+  return [...byKey.values()].sort((a, z) => a.date.localeCompare(z.date));
+};
 var serialise = (entries) => `{"version":1,"entries":[
 ${entries.map((e) => JSON.stringify(e)).join(",\n")}
 ]}
@@ -32025,11 +32035,11 @@ var botIdentity = {
   GIT_COMMITTER_NAME: "github-actions[bot]",
   GIT_COMMITTER_EMAIL: "41898282+github-actions[bot]@users.noreply.github.com"
 };
-var appendHistory = (workspace, branch, file, added, results = {}) => {
+var appendHistory = (workspace, branch, file, added, results = {}, merge = mergeEntries) => {
   const attempts = 5;
   for (let attempt = 1; ; attempt++) {
     const tip = fetchHistoryTip(workspace, branch);
-    const entries = mergeEntries(entriesAt(workspace, tip, file), added);
+    const entries = merge(entriesAt(workspace, tip, file), added);
     const blob = gitOut("git hash-object -w --stdin", workspace, serialise(entries));
     const root = tip ? gitOut(`git ls-tree ${tip}`, workspace).split("\n").filter(Boolean) : [];
     const others = root.filter(
@@ -32168,6 +32178,7 @@ var palette = [
   "#ec4899",
   "#14b8a6"
 ];
+var stackColour = { hex: "#14b8a6", name: "teal" };
 var mq = (s) => `"${s.replaceAll('"', "'")}"`;
 var cell = (s) => s.replaceAll("|", "\\|").replaceAll("\n", " ");
 var truncate = (s, n) => s.length > n ? `${s.slice(0, n - 1).trimEnd()}\u2026` : s;
@@ -32209,7 +32220,7 @@ var seriesFor = (newest) => {
   });
   return { totals, rows, cumulatives };
 };
-var chartFor = (series, colour, points, xLabels, tagsAt) => {
+var chartFor = (series, colour, points, xLabels, tagsAt, stackFrom) => {
   const raw = points.map(series.valueOf);
   const firstIndex = raw.findIndex((v) => v !== void 0);
   const first = raw[firstIndex];
@@ -32234,6 +32245,13 @@ var chartFor = (series, colour, points, xLabels, tagsAt) => {
     ].filter(Boolean);
     return labels.length ? `${v} ${mq(labels.join(" "))}` : `${v}`;
   });
+  const lines = stackFrom >= points.length ? [{ colour, values }] : stackFrom === 0 ? [{ colour: stackColour.hex, values }] : [
+    {
+      colour: stackColour.hex,
+      values: values.map((v, i) => i < stackFrom ? `${kb[i]}` : v)
+    },
+    { colour, values: values.slice(0, stackFrom) }
+  ];
   const change = first ? (latest - first) / first * 100 : 0;
   const title = `${series.name}: ${formatBytes(latest)} (${signedPct(change)} since ${xLabels[firstIndex]})`;
   return `\`\`\`mermaid
@@ -32247,13 +32265,13 @@ config:
       labelRotation: 45
   themeVariables:
     xyChart:
-      plotColorPalette: "${colour}"
+      plotColorPalette: "${lines.map((l) => l.colour).join(", ")}"
 ---
 xychart-beta
   title ${mq(title)}
   x-axis [${xLabels.map(mq).join(", ")}]
   y-axis "kB" ${yMin} --> ${yMax}
-  line [${values.join(", ")}]
+${lines.map((l) => `  line [${l.values.join(", ")}]`).join("\n")}
 \`\`\``;
 };
 var formatHistory = (entries, head, opts) => {
@@ -32267,7 +32285,8 @@ var formatHistory = (entries, head, opts) => {
     (e) => (opts.tags.get(e.sha) ?? []).some(opts.isRelease)
   );
   const recorded = comparable.slice(lastReleaseIndex === -1 ? 0 : lastReleaseIndex).slice(-opts.length);
-  const points = head ? [...recorded, head] : recorded;
+  const stackEntries = opts.stack?.entries ?? [];
+  const points = [...recorded, ...stackEntries, ...head ? [head] : []];
   const heading = `### \u{1F4C8} history${opts.commentKey ? ` (${opts.commentKey})` : ""}`;
   const otherConfigNote = otherConfig ? `
 <sub>${otherConfig} recorded commit(s) measured under a different config (journey, compression\u2026) are not comparable and not shown - backfill to re-measure them</sub>` : "";
@@ -32287,7 +32306,7 @@ ${heading}
     ...cumulatives.filter((c) => opts.charted.rows.get(c.rowName) === "cumulative")
   ] : totals.filter((t) => t.visit !== void 0);
   const tagsOf = (e) => e === head ? [] : opts.tags.get(e.sha) ?? [];
-  const chartsOver = (over, labelTags) => {
+  const chartsOver = (over, labelTags, stackFrom = over.length) => {
     const tagsAt = over.map((e) => tagsOf(e).join(", ") || void 0);
     const xLabels = over.map(
       (e, i) => e === head ? opts.headLabel : tagsAt[i] ? `\u{1F3F7}\uFE0F ${tagsAt[i]}` : e.pr !== null ? `#${e.pr}` : e.sha.slice(0, 7)
@@ -32298,7 +32317,8 @@ ${heading}
         palette[i % palette.length],
         over,
         xLabels,
-        labelTags ? tagsAt : over.map(() => void 0)
+        labelTags ? tagsAt : over.map(() => void 0),
+        stackFrom
       ) || `<sub>${sr.name}: fewer than two of these commits measured it, so there's no line to draw</sub>`
     ).join("\n\n");
   };
@@ -32324,24 +32344,38 @@ ${chartsOver(releasePoints, false)}
     const pr = e.pr === null ? "" : prUrl ? `[#${e.pr}](${prUrl})` : `#${e.pr}`;
     const tags = e === head ? "" : (opts.tags.get(e.sha) ?? []).map((t) => `\u{1F3F7}\uFE0F ${t}`).join(" ");
     const message = e === head ? "" : cell(truncate(e.subject.replace(/\s*\(#\d+\)\s*$/, ""), 60));
+    const inStack = !stackEntries.includes(e) ? "" : opts.stack.outdated.has(e.pr) ? "\u{1F95E} *(before its latest push)*" : "\u{1F95E}";
     const values = columns.map((c) => {
       const v = c.valueOf(e);
       return v === void 0 ? "\u2717" : formatBytes(v);
     });
-    return `| ${[commit, pr, [tags, message].filter(Boolean).join(" "), ...values].join(" | ")} |`;
+    return `| ${[commit, pr, [tags, inStack, message].filter(Boolean).join(" "), ...values].join(" | ")} |`;
   });
   const header = ["commit", "PR", "message", ...columns.map((c) => c.name)];
   const errored = points.filter((e) => e.error || e.rows.some((r) => r.error));
   const erroredNote = errored.length ? `
 <sub>\u2717 marks where a line starts a gap - ${errored.length} commit(s) with something unmeasured, shown \u2717 in the table. A line is drawn level across its gap, since the chart needs a value at every commit</sub>` : "";
+  const prLink = (n) => {
+    const url = opts.prUrl(n);
+    return url ? `[#${n}](${url})` : `#${n}`;
+  };
+  const stackNotes = opts.stack ? [
+    `
+
+<sub>\u{1F95E} the ${stackColour.name} end of the line is this PR's stack, lowest PR first</sub>`,
+    opts.stack.outdated.size ? `
+<sub>measured before their latest push: ${[...opts.stack.outdated].map(prLink).join(", ")}</sub>` : "",
+    opts.stack.unmeasured.length ? `
+<sub>in the stack but not measured yet, so not shown: ${opts.stack.unmeasured.map(prLink).join(", ")} - each appears once its own run has recorded it</sub>` : ""
+  ].join("") : "";
   return `
 ${heading}
 
 Bytes per commit on \`${opts.defaultBranch}\`, each chart's axis fitted to its own range. \u{1F3F7}\uFE0F marks tags; the table has every size.
 
-#### ${releaseName && lastReleaseIndex !== -1 && comparable.length - lastReleaseIndex <= opts.length ? `since ${releaseName}` : `last ${recorded.length} commits`}${head ? ` and ${opts.headLabel}` : ""}
+#### ${releaseName && lastReleaseIndex !== -1 && comparable.length - lastReleaseIndex <= opts.length ? `since ${releaseName}` : `last ${recorded.length} commits`}${head ? `${opts.stack ? ", then the stack up to" : " and"} ${opts.headLabel}` : ""}
 
-${chartsOver(points, true)}
+${chartsOver(points, true, opts.stack ? recorded.length : points.length)}${stackNotes}
 ${releasesSection}${erroredNote}${otherConfigNote}
 
 <details><summary>commits</summary>
@@ -33071,6 +33105,59 @@ var aggregateRuns = (allRuns) => {
   });
 };
 
+// src/stack.ts
+var openPrs = async (apiUrl, repo, token) => {
+  const perPage = 100;
+  const prs = [];
+  for (let page = 1; ; page++) {
+    const res = await fetch(
+      `${apiUrl}/repos/${repo}/pulls?state=open&per_page=${perPage}&page=${page}`,
+      {
+        headers: {
+          authorization: `Bearer ${token}`,
+          accept: "application/vnd.github+json"
+        }
+      }
+    );
+    if (!res.ok) {
+      throw new Error(`listing pull requests failed: ${res.status} ${await res.text()}`);
+    }
+    const listed = await res.json();
+    prs.push(...listed);
+    if (listed.length < perPage) return prs;
+  }
+};
+var prsBelow = async (baseRef, { apiUrl, repo, token }) => {
+  const byBranch = new Map(
+    (await openPrs(apiUrl, repo, token)).filter((pr2) => pr2.head.repo?.full_name === repo).map((pr2) => [pr2.head.ref, pr2])
+  );
+  const below = [];
+  let pr = byBranch.get(baseRef);
+  while (pr) {
+    byBranch.delete(pr.head.ref);
+    below.unshift({
+      number: pr.number,
+      title: pr.title,
+      branch: pr.head.ref,
+      headSha: pr.head.sha
+    });
+    pr = byBranch.get(pr.base.ref);
+  }
+  return below;
+};
+var parentsOf = (workspace, commitish) => {
+  const [headers = ""] = runQuiet(`git cat-file -p ${commitish}`, workspace).split("\n\n");
+  return [...headers.matchAll(/^parent (\w+)$/gm)].map((m) => m[1]);
+};
+var mergedHead = (workspace, sha) => {
+  const parents = parentsOf(workspace, sha);
+  return parents.length === 2 ? parents[1] : null;
+};
+var mergedOnto = (workspace, prHeadSha) => {
+  const parents = parentsOf(workspace, "HEAD");
+  return parents.length === 2 && parents[1] === prHeadSha ? parents[0] : null;
+};
+
 // src/workspaceGit.ts
 import { rmSync as rmSync2 } from "node:fs";
 var gitIsUsable = (workspace) => {
@@ -33431,13 +33518,30 @@ var main = async () => {
     );
   }
   const prBase = event.pull_request?.base?.ref;
-  const compareRefs = baseSkippedReason ? [] : config.baseRefs.length ? config.baseRefs : prBase ? [prBase] : [];
   const serverUrl = process.env["GITHUB_SERVER_URL"];
   const repo = process.env["GITHUB_REPOSITORY"];
-  const measureBaseRef = async (ref) => {
+  const apiUrl = process.env["GITHUB_API_URL"] ?? "https://api.github.com";
+  let stackBelow = [];
+  if (!baseSkippedReason && prBase && prBase !== defaultBranch && repo && config.token) {
+    try {
+      stackBelow = await prsBelow(prBase, { apiUrl, repo, token: config.token });
+    } catch (e) {
+      console.warn(
+        `[true-site-size] could not look for a PR stack: ${e.message}`
+      );
+    }
+  }
+  const prBelow = stackBelow.at(-1);
+  if (prBelow) {
+    console.log(
+      `[true-site-size] stacked on ${stackBelow.map((pr) => `#${pr.number}`).join(", ")} - also comparing against #${prBelow.number}, the PR below`
+    );
+  }
+  const compareRefs = baseSkippedReason ? [] : config.baseRefs.length ? config.baseRefs.filter((ref) => ref !== prBelow?.branch) : prBelow ? [defaultBranch] : prBase ? [prBase] : [];
+  const measureBaseRef = async (ref, { at = ref, describe } = {}) => {
     const base = { ref, sha: null, describe: null, url: null };
     try {
-      run(`git fetch --tags --depth=100 origin ${ref}`, workspace);
+      run(`git fetch --tags --depth=100 origin ${at}`, workspace);
       base.sha = execSync3("git rev-parse FETCH_HEAD", { cwd: workspace }).toString().trim();
     } catch {
       console.warn(`[true-site-size] could not fetch base ref "${ref}"`);
@@ -33447,7 +33551,7 @@ var main = async () => {
       return base;
     }
     try {
-      base.describe = execSync3("git describe --tags FETCH_HEAD", {
+      base.describe = describe ?? execSync3("git describe --tags FETCH_HEAD", {
         cwd: workspace
       }).toString().trim();
     } catch {
@@ -33533,6 +33637,11 @@ var main = async () => {
     return base;
   };
   const bases = [];
+  const belowBase = prBelow && await measureBaseRef(prBelow.branch, {
+    at: mergedOnto(workspace, event.pull_request.head.sha) ?? prBelow.branch,
+    describe: `#${prBelow.number}, below in the stack`
+  });
+  if (belowBase) bases.push(belowBase);
   for (const ref of compareRefs) {
     bases.push(await measureBaseRef(ref));
   }
@@ -33559,6 +33668,60 @@ var main = async () => {
         );
         entries = mergeEntries(entries, [headEntry]);
       }
+      const prsFile = prsFileFor(config.commentKey);
+      const prEntries = [];
+      const measuredPr = event.pull_request;
+      const measuredHeadSha = (
+        // only when the PR's merge commit is what was checked out and measured
+        measuredPr && runQuiet("git rev-parse HEAD", workspace) === sha && mergedOnto(workspace, measuredPr.head.sha) ? measuredPr.head.sha : null
+      );
+      if (headEntry && measuredHeadSha) {
+        prEntries.push({
+          ...headEntry,
+          pr: measuredPr.number,
+          subject: measuredPr.title,
+          prHead: measuredHeadSha
+        });
+      }
+      const belowEntry = prBelow && belowBase?.sha && belowBase.results ? {
+        ...historyEntry(workspace, belowBase.sha, configHash, {
+          results: belowBase.results,
+          disk: belowBase.disk ?? null
+        }),
+        pr: prBelow.number,
+        subject: prBelow.title,
+        // the PR below may have been pushed to since this run's merge
+        // commit was made, so its head is read from what was measured
+        prHead: belowBase.sha === prBelow.headSha ? prBelow.headSha : mergedHead(workspace, belowBase.sha) ?? belowBase.sha
+      } : null;
+      if (belowEntry) prEntries.push(belowEntry);
+      if (prEntries.length && measuredPr?.head.repo?.full_name === repo) {
+        try {
+          appendHistory(
+            workspace,
+            config.historyBranch,
+            prsFile,
+            prEntries,
+            measuredHeadSha ? {
+              [resultFileFor(sha, storeKey)]: {
+                results: head,
+                disk: headDisk,
+                measuredAt: (/* @__PURE__ */ new Date()).toISOString()
+              }
+            } : {},
+            mergePrEntries
+          );
+        } catch (e) {
+          console.warn(
+            `[true-site-size] could not record this PR on ${config.historyBranch}: ${e.message}`
+          );
+        }
+      }
+      const recordedPrs = prBelow ? readHistory(workspace, config.historyBranch, prsFile) : [];
+      const stackMeasurements = stackBelow.map((pr) => ({
+        pr,
+        entry: pr === prBelow && belowEntry ? belowEntry : recordedPrs.find((e) => e.pr === pr.number && e.configHash === configHash)
+      }));
       historySection = formatHistory(entries, isDefaultPush ? null : headEntry, {
         configHash,
         length: config.historyLength,
@@ -33570,6 +33733,15 @@ var main = async () => {
         commentKey: config.commentKey,
         isRelease: (tag) => new RegExp(config.releaseTagPattern).test(tag),
         releases: config.historyReleases,
+        ...prBelow && {
+          stack: {
+            entries: stackMeasurements.flatMap(({ entry }) => entry ?? []),
+            outdated: new Set(
+              stackMeasurements.filter(({ pr, entry }) => entry && entry.prHead !== pr.headSha).map(({ pr }) => pr.number)
+            ),
+            unmeasured: stackMeasurements.filter(({ entry }) => !entry).map(({ pr }) => pr.number)
+          }
+        },
         charted: {
           visits: new Set(head.filter((r) => r.visitChart).map((r) => r.visit ?? 0)),
           rows: new Map(
@@ -33602,7 +33774,7 @@ var main = async () => {
       repo: process.env["GITHUB_REPOSITORY"],
       issueNumber,
       commentKey: config.commentKey,
-      apiUrl: process.env["GITHUB_API_URL"] ?? "https://api.github.com"
+      apiUrl
     });
     console.log("[true-site-size] comment posted");
   }

@@ -252,6 +252,17 @@ export interface HistoryEntry {
   disk: number | null;
   /** set when the commit could not be built or measured at all */
   error?: string;
+  /** on a PR's entry, the PR's own head commit - `sha` is the merge commit
+   *  that was measured */
+  prHead?: string;
+}
+
+/** an open PR that the measured PR is stacked on */
+export interface StackedPr {
+  number: number;
+  title: string;
+  branch: string;
+  headSha: string;
 }
 
 /** the options object passed to postComment */
