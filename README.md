@@ -77,7 +77,7 @@ existing single-ref setups need nothing.
 ### Stacked PRs
 
 A PR that targets another open PR's branch is stacked on it, and gets one more
-column, first in the table: the PR directly below it. So the table shows both
+column, first in the table: **stack parent**, the PR directly below it. So the table shows both
 what this PR changes by itself and, against `main` or whatever `base-refs`
 names, what the whole stack up to here changes. There's nothing to configure,
 and `base-refs` needn't name the PR below. (With `base-refs` empty, a stacked

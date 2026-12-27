@@ -137,7 +137,7 @@ export interface BuiltResult {
 
 /** a measured base ref column (never throws; errors mark just this column) */
 export interface BaseRef {
-  /** the ref name as given */
+  /** the ref name as given, or what the report calls it instead */
   ref: string;
   /** the resolved commit sha, or null if the ref could not be fetched */
   sha: string | null;

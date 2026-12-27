@@ -33545,8 +33545,8 @@ var main = async () => {
     );
   }
   const compareRefs = baseSkippedReason ? [] : config.baseRefs.length ? config.baseRefs.filter((ref) => ref !== prBelow?.branch) : prBelow ? [defaultBranch] : prBase ? [prBase] : [];
-  const measureBaseRef = async (ref, { at = ref, describe } = {}) => {
-    const base = { ref, sha: null, describe: null, url: null };
+  const measureBaseRef = async (ref, { at = ref, label } = {}) => {
+    const base = { ref: label ?? ref, sha: null, describe: null, url: null };
     try {
       run(`git fetch --tags --depth=100 origin ${at}`, workspace);
       base.sha = execSync3("git rev-parse FETCH_HEAD", { cwd: workspace }).toString().trim();
@@ -33558,9 +33558,11 @@ var main = async () => {
       return base;
     }
     try {
-      base.describe = describe ?? execSync3("git describe --tags FETCH_HEAD", {
-        cwd: workspace
-      }).toString().trim();
+      if (label === void 0) {
+        base.describe = execSync3("git describe --tags FETCH_HEAD", {
+          cwd: workspace
+        }).toString().trim();
+      }
     } catch {
     }
     base.url = serverUrl && repo ? `${serverUrl}/${repo}/commit/${base.sha}` : null;
@@ -33646,7 +33648,7 @@ var main = async () => {
   const bases = [];
   const belowBase = prBelow && await measureBaseRef(prBelow.branch, {
     at: mergedOnto(workspace, event.pull_request.head.sha) ?? prBelow.branch,
-    describe: `#${prBelow.number}, below in the stack`
+    label: "stack parent"
   });
   if (belowBase) bases.push(belowBase);
   for (const ref of compareRefs) {

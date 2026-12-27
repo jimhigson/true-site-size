@@ -503,14 +503,14 @@ const main = async () => {
 
   /**
    * fetch, identify and measure one base ref; never throws. `at` names the
-   * commit to measure when it isn't the ref's tip, and `describe` replaces git
-   * describe's annotation of the column
+   * commit to measure when it isn't the ref's tip, and `label` is what the
+   * report calls it, in place of the ref's name and its git describe
    */
   const measureBaseRef = async (
     ref: string,
-    { at = ref, describe }: { at?: string; describe?: string } = {},
+    { at = ref, label }: { at?: string; label?: string } = {},
   ): Promise<BaseRef> => {
-    const base: BaseRef = { ref, sha: null, describe: null, url: null };
+    const base: BaseRef = { ref: label ?? ref, sha: null, describe: null, url: null };
 
     // resolve the ref first: a bad ref name or fetch failure marks just this
     // column rather than failing the whole run. --tags + a bounded depth let
@@ -529,13 +529,13 @@ const main = async () => {
       return base;
     }
     try {
-      base.describe =
-        describe ??
-        execSync("git describe --tags FETCH_HEAD", {
+      if (label === undefined) {
+        base.describe = execSync("git describe --tags FETCH_HEAD", {
           cwd: workspace,
         })
           .toString()
           .trim();
+      }
     } catch {
       // no tag reachable within the fetched history - the linked sha stands in
     }
@@ -647,7 +647,7 @@ const main = async () => {
     prBelow &&
     (await measureBaseRef(prBelow.branch, {
       at: mergedOnto(workspace, event.pull_request.head.sha) ?? prBelow.branch,
-      describe: `#${prBelow.number}, below in the stack`,
+      label: "stack parent",
     }));
   if (belowBase) bases.push(belowBase);
   for (const ref of compareRefs) {
