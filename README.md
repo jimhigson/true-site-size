@@ -362,7 +362,10 @@ Measures taken so the numbers are reproducible and honest:
 
 - **service worker registration disabled** during measurement — otherwise its
   background precache races the page and randomly absorbs bytes (its traffic
-  is invisible to page-level accounting)
+  is invisible to page-level accounting). By default `register()` rejects; for
+  a page that treats that as fatal, `service-workers: absent` makes the browser
+  look as if it has none, so the page loads its files itself. Files only the
+  worker would fetch, eg a precache, still aren't counted
 - **dedicated workers captured**: worker targets are attached paused, their
   network enabled, then released — so worker scripts and worker-initiated
   fetches are counted (and cannot wedge the settle detection)
@@ -446,6 +449,7 @@ fully-successful base measurements are cached; the branch stores failures too
 | `compress-extensions` | `[]` | JSON array of extensions the host compresses besides the usual text types (html, js, css, json, svg, webmanifest), eg `[".wasm", ".glb"]`; anything else counts at full size. Check what yours does - Cloudflare, for one, goes by content type. Part of the config, so setting it restarts the history chart |
 | `runs` | `2` | repeats; agreement within tolerance is the determinism check |
 | `spread-tolerance-bytes` | `512` | spread treated as h2 protocol noise |
+| `service-workers` | `reject` | how service workers are blocked: `reject` fails their registration, `absent` hides that the browser has them at all - for pages that can load without one but not with a failed one. Part of the config, so setting it restarts the history chart |
 | `minimum-change-threshold` | `1` | deltas below this many bytes show as unchanged (as compressed-size-action) |
 | `ignore-url-patterns` | `[]` | JSON array of regexes excluded from counts |
 | `ignore-low-priority` | `false` | exclude `fetch()`es made with `priority: "low"` (speculative preloads) from counts |

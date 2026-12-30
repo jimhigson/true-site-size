@@ -32791,7 +32791,8 @@ var runJourney = async (steps, {
   settleTimeoutMs,
   ignorePatterns,
   ignoreLowPriority,
-  chromeArgs
+  chromeArgs,
+  serviceWorkers
 }) => {
   const chrome = await launchChrome(chromeArgs);
   const client = await (0, import_chrome_remote_interface.default)({ port: chrome.port });
@@ -32832,7 +32833,7 @@ var runJourney = async (steps, {
       });
     });
     await Page.addScriptToEvaluateOnNewDocument({
-      source: `if (navigator.serviceWorker) {
+      source: serviceWorkers === "absent" ? `delete Navigator.prototype.serviceWorker;` : `if (navigator.serviceWorker) {
         navigator.serviceWorker.register = () =>
           Promise.reject(new Error("service workers disabled by true-site-size"));
       }`
@@ -33153,7 +33154,8 @@ var measure = async (steps, {
   settleTimeoutMs,
   ignorePatterns,
   ignoreLowPriority,
-  chromeArgs
+  chromeArgs,
+  serviceWorkers
 }) => {
   const visits = splitIntoVisits(steps);
   const runsByVisit = visits.map(() => []);
@@ -33167,7 +33169,8 @@ var measure = async (steps, {
           settleTimeoutMs,
           ignorePatterns,
           ignoreLowPriority,
-          chromeArgs
+          chromeArgs,
+          serviceWorkers
         })
       );
     }
@@ -33324,8 +33327,8 @@ var removeBaseWorktree = (workspace, dir) => {
 };
 
 // src/main.ts
-var measuresAs = { "70df4f43aa85": "658cf2136d4f" };
-var measureVersion = false ? "source" : measuresAs["70df4f43aa85"] ?? "70df4f43aa85";
+var measuresAs = { "f4c3fdc3ddd0": "658cf2136d4f" };
+var measureVersion = false ? "source" : measuresAs["f4c3fdc3ddd0"] ?? "f4c3fdc3ddd0";
 var input = (name, fallback, { allowEmpty = false } = {}) => {
   const v = process.env[`INPUT_${name.toUpperCase().replaceAll("-", "_")}`];
   if (v === void 0) return fallback;
@@ -33438,6 +33441,11 @@ var main = async () => {
     // fetch()es made with priority "low" are logged but not counted
     ignoreLowPriority: input("ignore-low-priority", "false") === "true",
     chromeArgs: JSON.parse(input("chrome-args", "[]")),
+    serviceWorkers: (() => {
+      const v = input("service-workers", "reject");
+      if (v === "reject" || v === "absent") return v;
+      throw new Error(`service-workers must be "reject" or "absent", got "${v}"`);
+    })(),
     settleMs: Number(input("settle-ms", "1500")),
     markTimeoutMs: Number(input("mark-timeout-ms", "60000")),
     baseRefs: JSON.parse(input("base-refs", "[]")),
@@ -33530,6 +33538,9 @@ var main = async () => {
       // measuring without it is what it was before the input existed
       ...config.compressExtensions.length > 0 && {
         compressExtensions: [...config.compressExtensions].sort()
+      },
+      ...config.serviceWorkers !== "reject" && {
+        serviceWorkers: config.serviceWorkers
       },
       runs: config.runs,
       settleMs: config.settleMs,

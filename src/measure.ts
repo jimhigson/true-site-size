@@ -19,6 +19,7 @@ type JourneyOptions = Pick<
   | "ignorePatterns"
   | "ignoreLowPriority"
   | "chromeArgs"
+  | "serviceWorkers"
 >;
 /** measure runs a journey several times: the journey options plus the count */
 type MeasureOptions = JourneyOptions & Pick<Config, "runs">;
@@ -185,6 +186,7 @@ export const runJourney = async (
     ignorePatterns,
     ignoreLowPriority,
     chromeArgs,
+    serviceWorkers,
   }: JourneyOptions,
 ): Promise<RowResult[]> => {
   const chrome = await launchChrome(chromeArgs);
@@ -247,9 +249,14 @@ export const runJourney = async (
     // bypassing only stops an active worker serving requests - registration
     // would still install one whose background precache warms the http cache
     // and silently absorbs page bytes. Disable registration outright so the
-    // measurement sees what a fresh visitor's page actually transfers
+    // measurement sees what a fresh visitor's page actually transfers. A page
+    // that reads a failed registration as fatal can instead be shown a browser
+    // that has no service workers
     await Page.addScriptToEvaluateOnNewDocument({
-      source: `if (navigator.serviceWorker) {
+      source:
+        serviceWorkers === "absent" ?
+          `delete Navigator.prototype.serviceWorker;`
+        : `if (navigator.serviceWorker) {
         navigator.serviceWorker.register = () =>
           Promise.reject(new Error("service workers disabled by true-site-size"));
       }`,
@@ -673,6 +680,7 @@ export const measure = async (
     ignorePatterns,
     ignoreLowPriority,
     chromeArgs,
+    serviceWorkers,
   }: MeasureOptions,
 ): Promise<RowResult[]> => {
   const visits = splitIntoVisits(steps);
@@ -688,6 +696,7 @@ export const measure = async (
           ignorePatterns,
           ignoreLowPriority,
           chromeArgs,
+          serviceWorkers,
         }),
       );
     }

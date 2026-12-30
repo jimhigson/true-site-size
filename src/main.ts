@@ -56,10 +56,10 @@ declare const MEASURE_VERSION: string | undefined;
 /**
  * versions that measure exactly as an earlier one did, so results stored under
  * the earlier are still good. Keyed by hash, so the next edit to the measuring
- * code drops out of it. 70df4f43aa85 only added compress-extensions, which
- * is in the config hash when it's used
+ * code drops out of it. f4c3fdc3ddd0 only added compress-extensions and
+ * service-workers, which are in the config hash when they're used
  */
-const measuresAs: Record<string, string> = { "70df4f43aa85": "658cf2136d4f" };
+const measuresAs: Record<string, string> = { "f4c3fdc3ddd0": "658cf2136d4f" };
 const measureVersion =
   typeof MEASURE_VERSION === "undefined" ? "source" : (
     (measuresAs[MEASURE_VERSION] ?? MEASURE_VERSION)
@@ -224,6 +224,11 @@ const main = async () => {
     // fetch()es made with priority "low" are logged but not counted
     ignoreLowPriority: input("ignore-low-priority", "false") === "true",
     chromeArgs: JSON.parse(input("chrome-args", "[]")),
+    serviceWorkers: (() => {
+      const v = input("service-workers", "reject");
+      if (v === "reject" || v === "absent") return v;
+      throw new Error(`service-workers must be "reject" or "absent", got "${v}"`);
+    })(),
     settleMs: Number(input("settle-ms", "1500")),
     markTimeoutMs: Number(input("mark-timeout-ms", "60000")),
     baseRefs: JSON.parse(input("base-refs", "[]")),
@@ -335,6 +340,9 @@ const main = async () => {
         // measuring without it is what it was before the input existed
         ...(config.compressExtensions.length > 0 && {
           compressExtensions: [...config.compressExtensions].sort(),
+        }),
+        ...(config.serviceWorkers !== "reject" && {
+          serviceWorkers: config.serviceWorkers,
         }),
         runs: config.runs,
         settleMs: config.settleMs,

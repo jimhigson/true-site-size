@@ -198,6 +198,9 @@ export interface Config {
   ignoreLowPriority: boolean;
   /** extra flags chrome is launched with, eg for the runner's environment */
   chromeArgs: string[];
+  /** how the page finds service workers blocked: registering is refused, or
+   *  the browser seems not to have them */
+  serviceWorkers: "reject" | "absent";
   settleMs: number;
   markTimeoutMs: number;
   baseRefs: string[];

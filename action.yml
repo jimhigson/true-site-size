@@ -58,6 +58,15 @@ inputs:
       gpu-less runner, or '["--disable-dev-shm-usage"]' in a container with a
       small /dev/shm. Stored results are reused only under the same flags.
     default: "[]"
+  service-workers:
+    description: >
+      how service workers are kept out of the measurement. "reject" refuses
+      registration with an error; "absent" makes the browser look as if it has
+      no service workers, for a page that treats a failed registration as
+      fatal but can load without one. Either way, bytes a worker would fetch
+      in the background aren't counted. Changes what's measured, so setting it
+      restarts the history chart.
+    default: "reject"
   step-timeout-ms:
     description: per-step timeout, eg waiting for a click target to appear
     default: "20000"
@@ -252,6 +261,7 @@ runs:
         INPUT_IGNORE_URL_PATTERNS: ${{ inputs.ignore-url-patterns }}
         INPUT_IGNORE_LOW_PRIORITY: ${{ inputs.ignore-low-priority }}
         INPUT_CHROME_ARGS: ${{ inputs.chrome-args }}
+        INPUT_SERVICE_WORKERS: ${{ inputs.service-workers }}
         INPUT_STEP_TIMEOUT_MS: ${{ inputs.step-timeout-ms }}
         INPUT_SETTLE_TIMEOUT_MS: ${{ inputs.settle-timeout-ms }}
         INPUT_TIMEOUT_MS: ${{ inputs.timeout-ms }}
