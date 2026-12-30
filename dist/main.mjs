@@ -31617,6 +31617,69 @@ var formatDuration = (ms) => {
   return `${Number((ms / 1e3).toFixed(2))}s`;
 };
 
+// src/limits.ts
+var assertLimitsValid = (steps) => {
+  for (const step of steps) {
+    if (step.maxBytes === void 0) continue;
+    const where = JSON.stringify(step);
+    if (step.row === void 0 && step.startAgain === void 0) {
+      throw new Error(`maxBytes only applies to a row or startAgain step: ${where}`);
+    }
+    if (!Number.isFinite(step.maxBytes) || step.maxBytes < 0) {
+      throw new Error(`maxBytes must be a number of bytes: ${where}`);
+    }
+  }
+};
+var checkLimits = (steps, head) => {
+  const visits = [{ empty: true, rows: [] }];
+  for (const step of steps) {
+    const current = visits.at(-1);
+    if (step.startAgain !== void 0) {
+      if (current.empty) current.start = step;
+      else visits.push({ start: step, empty: true, rows: [] });
+      continue;
+    }
+    current.empty = false;
+    if (step.row !== void 0) current.rows.push(step);
+  }
+  return visits.filter((v) => !v.empty).flatMap(({ start, rows }, vi) => {
+    const firstIndex = head.findIndex((r) => (r.visit ?? 0) === vi);
+    const measured = head.filter((r) => (r.visit ?? 0) === vi);
+    const sizes = rows.map((_, i) => measured[i]?.bytes ?? null);
+    const checks = rows.flatMap(
+      (step, i) => step.maxBytes === void 0 ? [] : [
+        {
+          name: step.row,
+          of: "row",
+          maxBytes: step.maxBytes,
+          bytes: sizes[i],
+          headIndex: measured[i] ? firstIndex + i : null
+        }
+      ]
+    );
+    if (start?.maxBytes !== void 0 && rows.length > 0) {
+      checks.push({
+        name: typeof start.startAgain === "string" ? `total (${start.startAgain})` : "total",
+        of: "visit",
+        maxBytes: start.maxBytes,
+        bytes: sizes.reduce(
+          (a, b) => a === null || b === null ? null : a + b,
+          0
+        ),
+        headIndex: measured.length ? firstIndex + measured.length - 1 : null
+      });
+    }
+    return checks;
+  });
+};
+var limitFailed = ({ bytes, maxBytes }) => bytes === null || bytes > maxBytes;
+var limitStanding = ({ bytes, maxBytes }) => {
+  const limit = `the ${formatBytes(maxBytes)} limit`;
+  if (bytes === null) return `not measured, so not known to be within ${limit}`;
+  if (bytes === maxBytes) return `exactly at ${limit}`;
+  return `${formatBytes(Math.abs(maxBytes - bytes))} ${bytes > maxBytes ? "over" : "under"} ${limit}`;
+};
+
 // src/comment.ts
 var markerFor = (commentKey) => `<!-- true-site-size${commentKey ? `:${commentKey}` : ""} -->`;
 var baseHeader = (b) => {
@@ -31642,6 +31705,7 @@ var formatComment = (head, bases, {
   headDisk = null,
   measureDisk = true,
   baseSkippedReason = null,
+  limits = [],
   historySection = ""
 }) => {
   const stripRe = stripHash ? new RegExp(stripHash, "g") : null;
@@ -31757,12 +31821,15 @@ ${entries.join("\n\n")}
   const visitOf = (r) => r.visit ?? 0;
   const visitFirstIndex = (i) => head.findIndex((r) => visitOf(r) === visitOf(head[i]));
   const visitLastIndex = (i) => head.findLastIndex((r) => visitOf(r) === visitOf(head[i]));
+  const limitLines = (i, of) => limits.filter((l) => l.headIndex === i && l.of === of && l.bytes !== null).map(
+    (l) => limitFailed(l) ? `<br>\u{1F6AB} **${limitStanding(l)}**` : `<br>*${limitStanding(l)}*`
+  ).join("");
   const cumulativeRow = (i) => {
     const first = visitFirstIndex(i);
     const isEndTotal = i === visitLastIndex(i);
     const upTo = head.slice(first, i + 1);
     const headCum = upTo.every((r) => !r.error) ? upTo.reduce((a, r) => a + r.bytes, 0) : null;
-    const prCell = headCum === null ? "\u2014" : isEndTotal ? `**${formatBytes(headCum)}**` : formatBytes(headCum);
+    const prCell = headCum === null ? "\u2014" : isEndTotal ? `**${formatBytes(headCum)}**${limitLines(i, "visit")}` : formatBytes(headCum);
     const baseCells = bases.map((b) => {
       if (headCum === null || !b.results) return "\u2014";
       const baseRows = upTo.map((h) => baseRowFor(b, h.name));
@@ -31775,7 +31842,8 @@ ${entries.join("\n\n")}
     return `| ${[label, prCell, ...baseCells].join(" | ")} |`;
   };
   const rows = head.flatMap((h, i) => {
-    const prCell = h.error ? `\u26A0\uFE0F unable to measure - ${h.error}` : formatBytes(h.bytes);
+    const prCell = h.error ? `\u26A0\uFE0F unable to measure - ${h.error}` : `${formatBytes(h.bytes)}${limitLines(i, "row")}${// a visit of one row has no total row to carry its limit
+    visitFirstIndex(i) === visitLastIndex(i) ? limitLines(i, "visit") : ""}`;
     const baseCells = bases.map((b) => {
       if (h.error) return "\u2014";
       const br = baseRowFor(b, h.name);
@@ -31817,6 +31885,12 @@ ${entries.join("\n\n")}
 > \u{1F501} **${h.name}** downloads \`${new URL(url).pathname}\` ${sizes.length} times in full (~${formatBytes(wasted)} wasted) - likely uncoalesced duplicate requests (eg crossorigin mismatch)`;
     });
   }).join("");
+  const failedLimits = limits.filter(limitFailed);
+  const limitNote = failedLimits.length ? `
+> [!CAUTION]
+> **Size limits not met** - this fails the check:
+${failedLimits.map((l) => `> - **${l.name}**: ${limitStanding(l)}${l.bytes === null ? "" : ` (${formatBytes(l.bytes)})`}`).join("\n")}
+` : "";
   const maxSpread = Math.max(...head.map((h) => h.bytesSpread ?? 0), 0);
   const spreadNote = maxSpread > spreadToleranceBytes ? `
 > \u26A0\uFE0F **determinism check failed**: repeat runs transferred different bytes (max spread ${formatBytes(maxSpread)}, tolerance ${formatBytes(spreadToleranceBytes)}). Something loads non-deterministically - do not trust deltas until investigated. The per-request breakdown in the run logs shows which requests varied.` : maxSpread > 0 ? `
@@ -31915,7 +31989,7 @@ ${diskBody}`;
 ### \u{1F4E1} real network cost to ready${commentKey ? ` (${commentKey})` : ""}
 
 True wire bytes from cold cache to \`performance.mark\`, network settled.
-
+${limitNote}
 | ${headerCells.join(" | ")} |
 | ${sepCells.join(" | ")} |
 ${rows.join("\n")}
@@ -31974,6 +32048,25 @@ var run = (cmd, cwd) => {
   execSync(cmd, { cwd, stdio: "inherit" });
 };
 var runQuiet = (cmd, cwd) => execSync(cmd, { cwd, stdio: "pipe" }).toString().trim();
+var fetchAttempts = 3;
+var gitFetch = (args, cwd) => {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      execSync(
+        `git -c http.lowSpeedLimit=1 -c http.lowSpeedTime=60 fetch ${args}`,
+        { cwd, stdio: "pipe", maxBuffer: 64 * 1024 * 1024 }
+      );
+      return;
+    } catch (e) {
+      const stderr = String(e.stderr ?? "").trim();
+      const missing = /couldn't find remote ref|not our ref/i.test(stderr);
+      if (missing || attempt >= fetchAttempts) throw e;
+      console.warn(
+        `[true-site-size] git fetch failed (attempt ${attempt}/${fetchAttempts}) - retrying: ${stderr}`
+      );
+    }
+  }
+};
 
 // src/history.ts
 var historyRef = "refs/true-site-size/history";
@@ -31987,8 +32080,8 @@ var gitOut = (cmd, cwd, input2) => execSync2(cmd, {
 }).toString().trim();
 var fetchHistoryTip = (workspace, branch) => {
   try {
-    runQuiet(
-      `git fetch --depth=1 --no-tags origin +refs/heads/${branch}:${historyRef}`,
+    gitFetch(
+      `--depth=1 --no-tags origin +refs/heads/${branch}:${historyRef}`,
       workspace
     );
     return runQuiet(`git rev-parse ${historyRef}`, workspace);
@@ -32136,8 +32229,8 @@ var remoteTags = (workspace) => {
 };
 var backfillCommits = (workspace, spec, defaultBranch, releaseTag) => {
   const shallow = runQuiet("git rev-parse --is-shallow-repository", workspace) === "true";
-  run(
-    `git fetch --tags${shallow ? " --unshallow" : ""} origin +refs/heads/${defaultBranch}:refs/remotes/origin/${defaultBranch}`,
+  gitFetch(
+    `--tags${shallow ? " --unshallow" : ""} origin +refs/heads/${defaultBranch}:refs/remotes/origin/${defaultBranch}`,
     workspace
   );
   const resolve2 = (name) => {
@@ -32485,14 +32578,21 @@ var compressible = /* @__PURE__ */ new Set([
   "image/svg+xml",
   "application/manifest+json"
 ]);
-var transferSize = (file, compression, level) => {
-  const type = mimeTypes[extname(file)] ?? "application/octet-stream";
-  if (compression !== "none" && compressible.has(type)) {
+var isCompressed = (file, alsoCompress) => compressible.has(mimeTypes[extname(file)] ?? "application/octet-stream") || alsoCompress.includes(extname(file));
+var assertExtensionsValid = (extensions) => {
+  if (!Array.isArray(extensions) || !extensions.every((e) => typeof e === "string" && /^\.[^./\\]+$/.test(e))) {
+    throw new Error(
+      `compress-extensions must be a JSON array of file extensions, each with its dot (eg [".wasm", ".glb"]), got ${JSON.stringify(extensions)}`
+    );
+  }
+};
+var transferSize = (file, compression, level, alsoCompress) => {
+  if (compression !== "none" && isCompressed(file, alsoCompress)) {
     return compress(readFileSync(file), compression, level).length;
   }
   return statSync(file).size;
 };
-var diskSizes = (dir, compression, level = null) => {
+var diskSizes = (dir, compression, level = null, alsoCompress = []) => {
   const files = {};
   let total = 0;
   const walk = (cur) => {
@@ -32501,7 +32601,7 @@ var diskSizes = (dir, compression, level = null) => {
       if (entry.isDirectory()) {
         walk(full);
       } else if (entry.isFile()) {
-        const size = transferSize(full, compression, level);
+        const size = transferSize(full, compression, level, alsoCompress);
         files[relative(dir, full).split(sep).join("/")] = size;
         total += size;
       }
@@ -32510,7 +32610,7 @@ var diskSizes = (dir, compression, level = null) => {
   walk(dir);
   return { total, files };
 };
-var serve = (dir, compression, level = null) => new Promise((resolve2) => {
+var serve = (dir, compression, level = null, alsoCompress = []) => new Promise((resolve2) => {
   let encodingSeen = false;
   let acceptEncodingSample = null;
   const server = createSecureServer(
@@ -32542,7 +32642,7 @@ var serve = (dir, compression, level = null) => new Promise((resolve2) => {
       const acceptsEncoding = req.headers["accept-encoding"] ?? "";
       if (acceptEncodingSample === null) acceptEncodingSample = acceptsEncoding;
       if (acceptsEncoding.includes(compression)) encodingSeen = true;
-      const wantCompression = compression !== "none" && compressible.has(type) && acceptsEncoding.includes(compression);
+      const wantCompression = compression !== "none" && isCompressed(filePath, alsoCompress) && acceptsEncoding.includes(compression);
       res.setHeader("Content-Type", type);
       res.setHeader("Cache-Control", "max-age=3600");
       if (!wantCompression) {
@@ -33224,7 +33324,8 @@ var removeBaseWorktree = (workspace, dir) => {
 };
 
 // src/main.ts
-var measureVersion = false ? "source" : "658cf2136d4f";
+var measuresAs = { "70df4f43aa85": "658cf2136d4f" };
+var measureVersion = false ? "source" : measuresAs["70df4f43aa85"] ?? "70df4f43aa85";
 var input = (name, fallback, { allowEmpty = false } = {}) => {
   const v = process.env[`INPUT_${name.toUpperCase().replaceAll("-", "_")}`];
   if (v === void 0) return fallback;
@@ -33233,12 +33334,12 @@ var input = (name, fallback, { allowEmpty = false } = {}) => {
 };
 var checkoutContains = (checkoutDir, since) => {
   if (runQuiet("git rev-parse --is-shallow-repository", checkoutDir) === "true") {
-    run("git fetch --unshallow --tags origin", checkoutDir);
+    gitFetch("--unshallow --tags origin", checkoutDir);
   }
   try {
     runQuiet(`git rev-parse --verify --quiet ${since}^{commit}`, checkoutDir);
   } catch {
-    run(`git fetch --tags origin ${since}`, checkoutDir);
+    gitFetch(`--tags origin ${since}`, checkoutDir);
   }
   try {
     runQuiet(`git merge-base --is-ancestor ${since} HEAD`, checkoutDir);
@@ -33265,10 +33366,6 @@ var stepsMeasurableIn = (steps, checkoutDir) => {
     }
     if (step.since === void 0 || checkoutContains(checkoutDir, step.since)) {
       kept.push(...rowSteps, step);
-    } else {
-      console.log(
-        `[true-site-size] row "${step.row}" skipped: ${checkoutDir} predates ${step.since}`
-      );
     }
     rowSteps = [];
   }
@@ -33281,10 +33378,28 @@ var buildAndMeasure = async (checkoutDir, config) => {
   if (!existsSync3(serveDir)) {
     throw new Error(`serve-dir does not exist after build: ${serveDir}`);
   }
-  const disk = config.measureDisk ? diskSizes(serveDir, config.compression, config.compressionLevel) : null;
-  const server = await serve(serveDir, config.compression, config.compressionLevel);
+  const disk = config.measureDisk ? diskSizes(
+    serveDir,
+    config.compression,
+    config.compressionLevel,
+    config.compressExtensions
+  ) : null;
+  const server = await serve(
+    serveDir,
+    config.compression,
+    config.compressionLevel,
+    config.compressExtensions
+  );
   try {
-    const steps = stepsMeasurableIn(config.steps, checkoutDir).map(
+    const measurable = stepsMeasurableIn(config.steps, checkoutDir);
+    for (const step of config.steps) {
+      if (step.row !== void 0 && !measurable.includes(step)) {
+        console.log(
+          `[true-site-size] row "${step.row}" skipped: ${checkoutDir} predates ${step.since}`
+        );
+      }
+    }
+    const steps = measurable.map(
       (s) => s.goto !== void 0 ? { ...s, goto: new URL(s.goto, server.origin).href } : s
     );
     const results = await measure(steps, config);
@@ -33299,7 +33414,7 @@ var main = async () => {
   const scenarios = JSON.parse(input("scenarios", "[]"));
   const scenarioSugar = scenarios.flatMap((s, i) => [
     { goto: s.url },
-    { row: s.name ?? `scenario ${i + 1}`, mark: s.mark, emoji: s.emoji }
+    { row: s.name ?? `scenario ${i + 1}`, mark: s.mark, emoji: s.emoji, maxBytes: s.maxBytes }
   ]);
   const config = {
     steps: journeyInput ? JSON.parse(journeyInput) : scenarioSugar,
@@ -33314,6 +33429,7 @@ var main = async () => {
       const raw = input("compression-level", "").trim().toLowerCase();
       return raw === "" ? null : raw;
     })(),
+    compressExtensions: JSON.parse(input("compress-extensions", "[]")),
     runs: Number(input("runs", "2")),
     stepTimeoutMs: Number(input("step-timeout-ms", "20000")),
     settleTimeoutMs: Number(input("settle-timeout-ms", "30000")),
@@ -33361,7 +33477,9 @@ var main = async () => {
       "nothing to measure - set the `journey` or `scenarios` input"
     );
   }
+  assertLimitsValid(config.steps);
   assertCompressionSupported(config.compression, config.compressionLevel);
+  assertExtensionsValid(config.compressExtensions);
   setTimeout(() => {
     console.error(
       `[true-site-size] hard timeout: the whole action did not finish within ${config.timeoutMs}ms (timeout-ms input) - failing rather than hanging`
@@ -33401,13 +33519,18 @@ var main = async () => {
   const configHash = createHash2("sha256").update(
     JSON.stringify({
       // `chart` only picks what the history draws, `markTimeoutMs` only how
-      // long to wait, and `since` only which refs skip a row, not what's
-      // measured
+      // long to wait, `since` only which refs skip a row, and `maxBytes`
+      // only what's too big, not what's measured
       steps: config.steps.map(
-        ({ chart: _, markTimeoutMs: __, since: ___, ...step }) => step
+        ({ chart: _, markTimeoutMs: __, since: ___, maxBytes: ____, ...step }) => step
       ),
       compression: config.compression,
       compressionLevel: config.compressionLevel,
+      // only when set, so the hash - and so the history - of everyone
+      // measuring without it is what it was before the input existed
+      ...config.compressExtensions.length > 0 && {
+        compressExtensions: [...config.compressExtensions].sort()
+      },
       runs: config.runs,
       settleMs: config.settleMs,
       ignorePatterns: config.ignorePatterns,
@@ -33548,7 +33671,7 @@ var main = async () => {
   const measureBaseRef = async (ref, { at = ref, label } = {}) => {
     const base = { ref: label ?? ref, sha: null, describe: null, url: null };
     try {
-      run(`git fetch --tags --depth=100 origin ${at}`, workspace);
+      gitFetch(`--tags --depth=100 origin ${at}`, workspace);
       base.sha = execSync3("git rev-parse FETCH_HEAD", { cwd: workspace }).toString().trim();
     } catch {
       console.warn(`[true-site-size] could not fetch base ref "${ref}"`);
@@ -33763,6 +33886,7 @@ var main = async () => {
     }
   }
   const runUrl = process.env["GITHUB_RUN_ID"] ? `${process.env["GITHUB_SERVER_URL"]}/${process.env["GITHUB_REPOSITORY"]}/actions/runs/${process.env["GITHUB_RUN_ID"]}` : void 0;
+  const limits = config.steps.some((s) => s.maxBytes !== void 0) ? checkLimits(stepsMeasurableIn(config.steps, workspace), head) : [];
   const body = formatComment(head, bases, {
     runUrl,
     commentKey: config.commentKey,
@@ -33773,6 +33897,7 @@ var main = async () => {
     headDisk,
     measureDisk: config.measureDisk,
     baseSkippedReason,
+    limits,
     historySection
   });
   console.log(body);
@@ -33801,6 +33926,19 @@ var main = async () => {
       `[true-site-size] failing (fail-on-unmeasured): head could not measure ${unmeasured.map((r) => `"${r.name}" (${r.error})`).join(", ")}`
     );
     process.exitCode = 1;
+  }
+  for (const check of limits) {
+    const exact = `${check.bytes === null ? "" : `${check.bytes} bytes, `}limit ${check.maxBytes} bytes`;
+    if (limitFailed(check)) {
+      console.error(
+        `[true-site-size] failing (maxBytes): "${check.name}" is ${limitStanding(check)} (${exact})`
+      );
+      process.exitCode = 1;
+    } else {
+      console.log(
+        `[true-site-size] "${check.name}" is ${limitStanding(check)} (${exact})`
+      );
+    }
   }
 };
 main().catch((e) => {

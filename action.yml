@@ -24,6 +24,9 @@ inputs:
       markTimeoutMs to wait longer (or shorter) for its marks than
       mark-timeout-ms, and since (a sha or tag) to skip it - with its own
       steps since the previous row - on refs that don't contain that commit.
+      maxBytes on a row step fails the action (after commenting) when head's
+      row is over that many counted bytes, or couldn't be measured; on a
+      startAgain step it limits the visit's total.
       {startAgain: name} relaunches the browser cold (empty cache) so one
       journey can measure several apps served from the same build: rows after
       it accumulate as a new visit with its own cumulative Σ rows and total;
@@ -76,7 +79,8 @@ inputs:
       navigation then a row. Scenarios run in order in one browser session
       with a shared http cache, so each reports only its incremental bytes.
       An entry may carry emoji to badge its row in the comment instead of the
-      auto-assigned colour circle.
+      auto-assigned colour circle, and maxBytes to fail the action when its
+      row is over that size.
     default: "[]"
   install-command:
     description: command to install dependencies in each checkout (empty to skip)
@@ -108,6 +112,13 @@ inputs:
       Valid ranges: gzip 0-9, br 0-11, zstd 1-22. Ignored when compression is
       none.
     default: ""
+  compress-extensions:
+    description: >
+      JSON array of file extensions the production host compresses besides the
+      usual text types (html, js, css, json, svg, webmanifest) - eg
+      '[".wasm", ".glb"]'. Everything else is counted at its full size. Changes
+      what's measured, so setting it restarts the history chart.
+    default: "[]"
   runs:
     description: >
       repeat count. Runs are expected to be byte-identical - the extra run is
@@ -250,6 +261,7 @@ runs:
         INPUT_SERVE_DIR: ${{ inputs.serve-dir }}
         INPUT_COMPRESSION: ${{ inputs.compression }}
         INPUT_COMPRESSION_LEVEL: ${{ inputs.compression-level }}
+        INPUT_COMPRESS_EXTENSIONS: ${{ inputs.compress-extensions }}
         INPUT_RUNS: ${{ inputs.runs }}
         INPUT_SETTLE_MS: ${{ inputs.settle-ms }}
         INPUT_MARK_TIMEOUT_MS: ${{ inputs.mark-timeout-ms }}

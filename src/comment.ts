@@ -1,4 +1,5 @@
 import { formatBytes } from "./formatBytes.ts";
+import { limitFailed, limitStanding } from "./limits.ts";
 
 import type {
   BaseRef,
@@ -66,6 +67,7 @@ export const formatComment = (
     headDisk = null,
     measureDisk = true,
     baseSkippedReason = null,
+    limits = [],
     historySection = "",
   }: CommentOptions,
 ) => {
@@ -241,6 +243,16 @@ export const formatComment = (
   const visitLastIndex = (i: number) =>
     head.findLastIndex((r) => visitOf(r) === visitOf(head[i]!));
 
+  /** a PR cell's extra line per limit on head row i, or on the visit total it
+   *  ends: how much room is left, or how far over it is */
+  const limitLines = (i: number, of: "row" | "visit") =>
+    limits
+      .filter((l) => l.headIndex === i && l.of === of && l.bytes !== null)
+      .map((l) =>
+        limitFailed(l) ? `<br>🚫 **${limitStanding(l)}**` : `<br>*${limitStanding(l)}*`,
+      )
+      .join("");
+
   /** the cumulative row after head segment i: the running total of its
    *  visit's segments up to i (labelled Σ), each base's delta measured
    *  against its own running total. The visit's final one is its end total,
@@ -256,7 +268,7 @@ export const formatComment = (
       : null;
     const prCell =
       headCum === null ? "—"
-      : isEndTotal ? `**${formatBytes(headCum)}**`
+      : isEndTotal ? `**${formatBytes(headCum)}**${limitLines(i, "visit")}`
       : formatBytes(headCum);
     const baseCells = bases.map((b) => {
       if (headCum === null || !b.results) return "—";
@@ -273,7 +285,12 @@ export const formatComment = (
 
   const rows = head.flatMap((h, i) => {
     const prCell =
-      h.error ? `⚠️ unable to measure - ${h.error}` : formatBytes(h.bytes);
+      h.error ?
+        `⚠️ unable to measure - ${h.error}`
+      : `${formatBytes(h.bytes)}${limitLines(i, "row")}${
+          // a visit of one row has no total row to carry its limit
+          visitFirstIndex(i) === visitLastIndex(i) ? limitLines(i, "visit") : ""
+        }`;
     const baseCells = bases.map((b) => {
       if (h.error) return "—";
       const br = baseRowFor(b, h.name);
@@ -341,6 +358,16 @@ export const formatComment = (
         });
     })
     .join("");
+
+  // what fails the check, said before the table - including limited rows that
+  // have no line in it, coming after one that couldn't be measured
+  const failedLimits = limits.filter(limitFailed);
+  const limitNote =
+    failedLimits.length ?
+      `\n> [!CAUTION]\n> **Size limits not met** - this fails the check:\n${failedLimits
+        .map((l) => `> - **${l.name}**: ${limitStanding(l)}${l.bytes === null ? "" : ` (${formatBytes(l.bytes)})`}`)
+        .join("\n")}\n`
+    : "";
 
   const maxSpread = Math.max(...head.map((h) => h.bytesSpread ?? 0), 0);
   const spreadNote =
@@ -447,7 +474,7 @@ ${bases.length === 0 ? `${noBaseNote}\n` : ""}${bases.map(diskBreakdownFor).join
 ### 📡 real network cost to ready${commentKey ? ` (${commentKey})` : ""}
 
 True wire bytes from cold cache to \`performance.mark\`, network settled.
-
+${limitNote}
 | ${headerCells.join(" | ")} |
 | ${sepCells.join(" | ")} |
 ${rows.join("\n")}

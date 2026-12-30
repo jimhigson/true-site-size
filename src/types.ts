@@ -114,6 +114,25 @@ export interface JourneyStep {
    *  With none set, every visit total is charted. Presentation only - left
    *  out of the config hash */
   chart?: boolean | "cumulative";
+  /** fail the step (after commenting) when head is over this many counted
+   *  bytes: on a `row` step, the row's own bytes; on a `startAgain` step, its
+   *  visit's total. The scenario sugar may set this to undefined. Left out of
+   *  the config hash - it judges a measurement, but doesn't change it */
+  maxBytes?: number | undefined;
+}
+
+/** a head size held to a `maxBytes` limit */
+export interface LimitCheck {
+  /** the row's name, or what its visit's total is called */
+  name: string;
+  /** what was limited: one row's bytes, or its visit's total */
+  of: "row" | "visit";
+  maxBytes: number;
+  /** the size counted, or null when it couldn't be measured */
+  bytes: number | null;
+  /** index in head's results of the limited row (for a visit, its last), or
+   *  null when it has no result at all */
+  headIndex: number | null;
 }
 
 /** the whole-site-on-disk size result (every file, compressed as served) */
@@ -169,6 +188,8 @@ export interface Config {
   serveDir: string;
   compression: string;
   compressionLevel: CompressionLevel;
+  /** extensions the host compresses besides the usual text types */
+  compressExtensions: string[];
   runs: number;
   stepTimeoutMs: number;
   settleTimeoutMs: number;
@@ -218,6 +239,8 @@ export interface CommentOptions {
   measureDisk?: boolean;
   /** why no base was measured, when the workspace ruled the comparison out */
   baseSkippedReason?: string | null;
+  /** head's sizes against their `maxBytes` limits; empty when none are set */
+  limits?: LimitCheck[];
   /** the rendered history charts and table, or empty */
   historySection?: string;
 }

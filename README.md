@@ -268,12 +268,43 @@ journey: |
 | `{ "row": name, "mark": markName, "markTimeoutMs": 300000 }` | on any `row`, `markTimeoutMs` waits this long for its mark(s) instead of `mark-timeout-ms` - for one unusually slow row, without loosening the rest. Not part of the config hash, so changing it keeps the history charted together |
 | `{ "row": name, "mark": markName, "since": "v2.0.0" }` | on any `row`, `since` (a sha or tag) is the commit the row needs - eg the one that added its mark. A ref that doesn't contain it skips the row, along with the row's own steps since the previous row, instead of waiting out a mark it never sets; its comparison cells show "—". Not part of the config hash |
 | `{ "row": name, "mark": markName, "emoji": "🎮" }` | on any `row`, `emoji` badges it in the comment (everywhere the row is named) instead of the auto-assigned colour circle — the same field works on a `scenarios` entry |
+| `{ "row": name, "mark": markName, "maxBytes": 300000 }` | on any `row`, fail the step when the row is over this size - see [size limits](#size-limits). Works on a `scenarios` entry too, and on `startAgain` to limit the visit's total |
 | `{ "startAgain": name }` | relaunch the browser **cold** (empty cache, as if a new user arrived) — the rows that follow accumulate as a new *visit* with its own Σ rows and its own bolded total, so one journey (and one build) can measure several apps served from the same `serve-dir`. `name` (or `true` for nameless) labels the visit's total; as the journey's *first* step it just names the first visit |
 
 Any step may also carry `"afterMark": markName` to wait for an app readiness
 mark before acting. Deliberately *not* included: actionability heuristics,
 retries, iframes — journeys are measurements, not e2e tests; use `script`
 for anything exotic.
+
+## Size limits
+
+`maxBytes` fails the step when the PR's measured size is over a limit, so a
+required check blocks the merge. On a `row` step (or a `scenarios` entry) it
+limits that row's own bytes; on a `startAgain` step, its visit's total - as the
+journey's first step, that's the first visit's:
+
+```yaml
+journey: |
+  [
+    { "startAgain": "game", "maxBytes": 2000000 },
+    { "goto": "/" },
+    { "row": "main menu", "mark": "menu-ready", "maxBytes": 300000 },
+    { "click": "#play" },
+    { "row": "start game", "mark": "first-gameplay" }
+  ]
+```
+
+- Exactly at the limit passes. It's in bytes, while the comment's kB are 1024
+  of them; the run log gives both exactly. Runs can vary by a few bytes, so
+  leave a little room.
+- What's compared is what the table shows: counted bytes, without
+  `ignore-url-patterns` matches or `ignore-low-priority` fetches.
+- The comment is posted first, saying what's over and by how much - or, when
+  within the limit, how much room is left.
+- A limited row that couldn't be measured fails too, whatever
+  `fail-on-unmeasured` says. One skipped by its `since` isn't checked.
+- Only the PR is held to limits, never a base ref. They aren't part of the
+  config hash, so changing one doesn't re-measure anything.
 
 ## What the comment shows
 
@@ -412,6 +443,7 @@ fully-successful base measurements are cached; the branch stores failures too
 | `serve-dir` | `dist` | directory served after building |
 | `compression` | `gzip` | simulate the host: `gzip`, `br`, `zstd` or `none` (`zstd` needs Node ≥ 22.15) |
 | `compression-level` | per codec | level for the chosen encoding, or `max`; ranges gzip 0–9, br 0–11, zstd 1–22; empty uses gzip 8 / br 4 / zstd 6 |
+| `compress-extensions` | `[]` | JSON array of extensions the host compresses besides the usual text types (html, js, css, json, svg, webmanifest), eg `[".wasm", ".glb"]`; anything else counts at full size. Check what yours does - Cloudflare, for one, goes by content type. Part of the config, so setting it restarts the history chart |
 | `runs` | `2` | repeats; agreement within tolerance is the determinism check |
 | `spread-tolerance-bytes` | `512` | spread treated as h2 protocol noise |
 | `minimum-change-threshold` | `1` | deltas below this many bytes show as unchanged (as compressed-size-action) |

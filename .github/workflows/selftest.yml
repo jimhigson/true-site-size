@@ -35,10 +35,27 @@ jobs:
             [
               { "startAgain": "first visit" },
               { "goto": "/" },
-              { "row": "load", "mark": "fixture-ready" },
+              { "row": "load", "mark": "fixture-ready", "maxBytes": 10000000 },
               { "click": "#more" },
               { "row": "after click", "mark": "more-ready" },
               { "startAgain": "cold reload" },
               { "goto": "/" },
               { "row": "load again", "mark": "fixture-ready" }
             ]
+
+  # a row over its maxBytes must fail the step
+  over-limit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./
+        id: over
+        continue-on-error: true
+        with:
+          build-command: ""
+          serve-dir: fixtures/site
+          comment: "false"
+          runs: "1"
+          scenarios: '[{ "name": "load", "url": "/", "mark": "fixture-ready", "maxBytes": 1 }]'
+      - if: steps.over.outcome != 'failure'
+        run: echo "a row over its limit didn't fail the step" && exit 1

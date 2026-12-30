@@ -1,6 +1,6 @@
 import { execSync } from "node:child_process";
 
-import { run, runQuiet } from "./run.ts";
+import { gitFetch, runQuiet } from "./run.ts";
 
 import type {
   BuiltResult,
@@ -45,8 +45,8 @@ const gitOut = (cmd: string, cwd: string, input?: string) =>
 /** fetch the history branch tip; null when the branch does not exist yet */
 const fetchHistoryTip = (workspace: string, branch: string) => {
   try {
-    runQuiet(
-      `git fetch --depth=1 --no-tags origin +refs/heads/${branch}:${historyRef}`,
+    gitFetch(
+      `--depth=1 --no-tags origin +refs/heads/${branch}:${historyRef}`,
       workspace,
     );
     return runQuiet(`git rev-parse ${historyRef}`, workspace);
@@ -301,8 +301,8 @@ export const backfillCommits = (
   // ci checkouts are shallow and carry only the triggering ref; a range needs
   // real history, its tags, and the default branch to resolve against
   const shallow = runQuiet("git rev-parse --is-shallow-repository", workspace) === "true";
-  run(
-    `git fetch --tags${shallow ? " --unshallow" : ""} origin +refs/heads/${defaultBranch}:refs/remotes/origin/${defaultBranch}`,
+  gitFetch(
+    `--tags${shallow ? " --unshallow" : ""} origin +refs/heads/${defaultBranch}:refs/remotes/origin/${defaultBranch}`,
     workspace,
   );
   const resolve = (name: string) => {

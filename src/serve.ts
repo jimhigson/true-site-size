@@ -152,14 +152,37 @@ const compressible = new Set([
   "application/manifest+json",
 ]);
 
+/**
+ * whether the host compresses this file: by its content type, or because its
+ * extension is one the `compress-extensions` input says the host compresses too
+ */
+const isCompressed = (file: string, alsoCompress: string[]) =>
+  compressible.has(mimeTypes[extname(file)] ?? "application/octet-stream") ||
+  alsoCompress.includes(extname(file));
+
+/**
+ * Validate the compress-extensions input before any building happens: an entry
+ * that could never match a file would leave it counted uncompressed, silently
+ */
+export const assertExtensionsValid = (extensions: unknown) => {
+  if (
+    !Array.isArray(extensions) ||
+    !extensions.every((e) => typeof e === "string" && /^\.[^./\\]+$/.test(e))
+  ) {
+    throw new Error(
+      `compress-extensions must be a JSON array of file extensions, each with its dot (eg [".wasm", ".glb"]), got ${JSON.stringify(extensions)}`,
+    );
+  }
+};
+
 /** the transferred size of one file - compressed as the server would serve it */
 const transferSize = (
   file: string,
   compression: string,
   level: CompressionLevel,
+  alsoCompress: string[],
 ) => {
-  const type = mimeTypes[extname(file)] ?? "application/octet-stream";
-  if (compression !== "none" && compressible.has(type)) {
+  if (compression !== "none" && isCompressed(file, alsoCompress)) {
     return compress(readFileSync(file), compression, level).length;
   }
   // non-compressible (or compression off): the raw file streams unchanged.
@@ -181,6 +204,8 @@ export const diskSizes = (
   dir: string,
   compression: string,
   level: CompressionLevel = null,
+  /** extensions compressed besides the usual text types */
+  alsoCompress: string[] = [],
 ): DiskSizes => {
   const files: Record<string, number> = {};
   let total = 0;
@@ -190,7 +215,7 @@ export const diskSizes = (
       if (entry.isDirectory()) {
         walk(full);
       } else if (entry.isFile()) {
-        const size = transferSize(full, compression, level);
+        const size = transferSize(full, compression, level, alsoCompress);
         files[relative(dir, full).split(sep).join("/")] = size;
         total += size;
       }
@@ -211,6 +236,8 @@ export const serve = (
   compression: string,
   /** compression level for the chosen encoding; null uses its default */
   level: CompressionLevel = null,
+  /** extensions compressed besides the usual text types */
+  alsoCompress: string[] = [],
 ) =>
   new Promise<ServeHandle>((resolve) => {
     // track what the measuring browser advertises it can decode: if it never
@@ -252,7 +279,7 @@ export const serve = (
       if (acceptsEncoding.includes(compression)) encodingSeen = true;
       const wantCompression =
         compression !== "none" &&
-        compressible.has(type) &&
+        isCompressed(filePath, alsoCompress) &&
         acceptsEncoding.includes(compression);
 
       res.setHeader("Content-Type", type);

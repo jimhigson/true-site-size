@@ -20,9 +20,15 @@ import {
   remoteTags,
 } from "./history.ts";
 import { formatHistory } from "./historyChart.ts";
+import { assertLimitsValid, checkLimits, limitFailed, limitStanding } from "./limits.ts";
 import { chromeMajorVersion, measure } from "./measure.ts";
-import { run, runQuiet } from "./run.ts";
-import { assertCompressionSupported, diskSizes, serve } from "./serve.ts";
+import { gitFetch, run, runQuiet } from "./run.ts";
+import {
+  assertCompressionSupported,
+  assertExtensionsValid,
+  diskSizes,
+  serve,
+} from "./serve.ts";
 import { mergedHead, mergedOnto, prsBelow } from "./stack.ts";
 import {
   addBaseWorktree,
@@ -47,8 +53,17 @@ import type {
  * from source
  */
 declare const MEASURE_VERSION: string | undefined;
+/**
+ * versions that measure exactly as an earlier one did, so results stored under
+ * the earlier are still good. Keyed by hash, so the next edit to the measuring
+ * code drops out of it. 70df4f43aa85 only added compress-extensions, which
+ * is in the config hash when it's used
+ */
+const measuresAs: Record<string, string> = { "70df4f43aa85": "658cf2136d4f" };
 const measureVersion =
-  typeof MEASURE_VERSION === "undefined" ? "source" : MEASURE_VERSION;
+  typeof MEASURE_VERSION === "undefined" ? "source" : (
+    (measuresAs[MEASURE_VERSION] ?? MEASURE_VERSION)
+  );
 
 /**
  * read an action input (the INPUT_* convention used by github actions).
@@ -73,12 +88,12 @@ const input = (
  */
 const checkoutContains = (checkoutDir: string, since: string): boolean => {
   if (runQuiet("git rev-parse --is-shallow-repository", checkoutDir) === "true") {
-    run("git fetch --unshallow --tags origin", checkoutDir);
+    gitFetch("--unshallow --tags origin", checkoutDir);
   }
   try {
     runQuiet(`git rev-parse --verify --quiet ${since}^{commit}`, checkoutDir);
   } catch {
-    run(`git fetch --tags origin ${since}`, checkoutDir);
+    gitFetch(`--tags origin ${since}`, checkoutDir);
   }
   try {
     runQuiet(`git merge-base --is-ancestor ${since} HEAD`, checkoutDir);
@@ -114,10 +129,6 @@ const stepsMeasurableIn = (
     }
     if (step.since === undefined || checkoutContains(checkoutDir, step.since)) {
       kept.push(...rowSteps, step);
-    } else {
-      console.log(
-        `[true-site-size] row "${step.row}" skipped: ${checkoutDir} predates ${step.since}`,
-      );
     }
     rowSteps = [];
   }
@@ -139,11 +150,29 @@ const buildAndMeasure = async (
   // served - the complement to the loaded-to-ready bytes the browser measures
   const disk =
     config.measureDisk ?
-      diskSizes(serveDir, config.compression, config.compressionLevel)
+      diskSizes(
+        serveDir,
+        config.compression,
+        config.compressionLevel,
+        config.compressExtensions,
+      )
     : null;
-  const server = await serve(serveDir, config.compression, config.compressionLevel);
+  const server = await serve(
+    serveDir,
+    config.compression,
+    config.compressionLevel,
+    config.compressExtensions,
+  );
   try {
-    const steps = stepsMeasurableIn(config.steps, checkoutDir).map((s) =>
+    const measurable = stepsMeasurableIn(config.steps, checkoutDir);
+    for (const step of config.steps) {
+      if (step.row !== undefined && !measurable.includes(step)) {
+        console.log(
+          `[true-site-size] row "${step.row}" skipped: ${checkoutDir} predates ${step.since}`,
+        );
+      }
+    }
+    const steps = measurable.map((s) =>
       s.goto !== undefined ?
         { ...s, goto: new URL(s.goto, server.origin).href }
       : s,
@@ -167,10 +196,11 @@ const main = async () => {
     name?: string;
     mark?: string;
     emoji?: string;
+    maxBytes?: number;
   }[];
   const scenarioSugar: JourneyStep[] = scenarios.flatMap((s, i) => [
     { goto: s.url },
-    { row: s.name ?? `scenario ${i + 1}`, mark: s.mark, emoji: s.emoji },
+    { row: s.name ?? `scenario ${i + 1}`, mark: s.mark, emoji: s.emoji, maxBytes: s.maxBytes },
   ]);
   const config: Config = {
     steps: journeyInput ? JSON.parse(journeyInput) : scenarioSugar,
@@ -185,6 +215,7 @@ const main = async () => {
       const raw = input("compression-level", "").trim().toLowerCase();
       return raw === "" ? null : raw;
     })(),
+    compressExtensions: JSON.parse(input("compress-extensions", "[]")),
     runs: Number(input("runs", "2")),
     stepTimeoutMs: Number(input("step-timeout-ms", "20000")),
     settleTimeoutMs: Number(input("settle-timeout-ms", "30000")),
@@ -232,9 +263,11 @@ const main = async () => {
       "nothing to measure - set the `journey` or `scenarios` input",
     );
   }
+  assertLimitsValid(config.steps);
   // fail fast on a bad/unsupported compression choice or out-of-range level,
   // before any expensive build runs (zstd needs Node >= 22.15)
   assertCompressionSupported(config.compression, config.compressionLevel);
+  assertExtensionsValid(config.compressExtensions);
 
   // whole-process watchdog: the individual waits are all capped, but this
   // guarantees that nothing - including bugs in this action - can hang a ci
@@ -291,13 +324,18 @@ const main = async () => {
     .update(
       JSON.stringify({
         // `chart` only picks what the history draws, `markTimeoutMs` only how
-        // long to wait, and `since` only which refs skip a row, not what's
-        // measured
+        // long to wait, `since` only which refs skip a row, and `maxBytes`
+        // only what's too big, not what's measured
         steps: config.steps.map(
-          ({ chart: _, markTimeoutMs: __, since: ___, ...step }) => step,
+          ({ chart: _, markTimeoutMs: __, since: ___, maxBytes: ____, ...step }) => step,
         ),
         compression: config.compression,
         compressionLevel: config.compressionLevel,
+        // only when set, so the hash - and so the history - of everyone
+        // measuring without it is what it was before the input existed
+        ...(config.compressExtensions.length > 0 && {
+          compressExtensions: [...config.compressExtensions].sort(),
+        }),
         runs: config.runs,
         settleMs: config.settleMs,
         ignorePatterns: config.ignorePatterns,
@@ -517,7 +555,7 @@ const main = async () => {
     // `git describe` name the ref relative to the nearest release tag (eg
     // main -> v1.4.0-4-gabc123); the build only needs the tip
     try {
-      run(`git fetch --tags --depth=100 origin ${at}`, workspace);
+      gitFetch(`--tags --depth=100 origin ${at}`, workspace);
       base.sha = execSync("git rev-parse FETCH_HEAD", { cwd: workspace })
         .toString()
         .trim();
@@ -803,6 +841,11 @@ const main = async () => {
     process.env["GITHUB_RUN_ID"] ?
       `${process.env["GITHUB_SERVER_URL"]}/${process.env["GITHUB_REPOSITORY"]}/actions/runs/${process.env["GITHUB_RUN_ID"]}`
     : undefined;
+  // only head is held to the limits: a base over one is already merged
+  const limits =
+    config.steps.some((s) => s.maxBytes !== undefined) ?
+      checkLimits(stepsMeasurableIn(config.steps, workspace), head)
+    : [];
   const body = formatComment(head, bases, {
     runUrl,
     commentKey: config.commentKey,
@@ -813,6 +856,7 @@ const main = async () => {
     headDisk,
     measureDisk: config.measureDisk,
     baseSkippedReason,
+    limits,
     historySection,
   });
   console.log(body);
@@ -854,6 +898,19 @@ const main = async () => {
         .join(", ")}`,
     );
     process.exitCode = 1;
+  }
+  for (const check of limits) {
+    const exact = `${check.bytes === null ? "" : `${check.bytes} bytes, `}limit ${check.maxBytes} bytes`;
+    if (limitFailed(check)) {
+      console.error(
+        `[true-site-size] failing (maxBytes): "${check.name}" is ${limitStanding(check)} (${exact})`,
+      );
+      process.exitCode = 1;
+    } else {
+      console.log(
+        `[true-site-size] "${check.name}" is ${limitStanding(check)} (${exact})`,
+      );
+    }
   }
 };
 
