@@ -3,10 +3,13 @@
   "version": "0.1.0",
   "description": "GitHub Action measuring real network bytes from cold load until your app signals it is ready",
   "type": "module",
+  "bin": {
+    "true-site-size": "dist/cli.mjs"
+  },
   "license": "MIT",
   "author": "Claude (Anthropic AI agent), commissioned by Jim Higson",
   "scripts": {
-    "build": "esbuild src/main.ts --bundle --platform=node --target=node20 --format=esm --outfile=dist/main.mjs --define:MEASURE_VERSION=\\\"$(cat src/measure.ts src/serve.ts | shasum | cut -c1-12)\\\" --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\" && mkdir -p dist/cert && cp src/cert/*.pem dist/cert/",
+    "build": "esbuild src/main.ts --bundle --platform=node --target=node20 --format=esm --outfile=dist/main.mjs --define:MEASURE_VERSION=\\\"$(cat src/measure.ts src/serve.ts | shasum | cut -c1-12)\\\" --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\" && esbuild src/cli.ts --bundle --platform=node --target=node20 --format=esm --outfile=dist/cli.mjs \"--banner:js=#!/usr/bin/env node\" && chmod +x dist/cli.mjs && mkdir -p dist/cert && cp src/cert/*.pem dist/cert/",
     "typecheck": "tsc --noEmit",
     "selftest": "node src/main.ts --selftest"
   },

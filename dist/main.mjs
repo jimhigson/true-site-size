@@ -31600,7 +31600,7 @@ var require_chrome_remote_interface = __commonJS({
 // src/main.ts
 import { createHash as createHash2 } from "node:crypto";
 import { execSync as execSync3 } from "node:child_process";
-import { existsSync as existsSync3, mkdirSync, readFileSync as readFileSync2, statSync as statSync2, writeFileSync } from "node:fs";
+import { existsSync as existsSync4, mkdirSync, readFileSync as readFileSync3, statSync as statSync2, writeFileSync } from "node:fs";
 import { homedir, tmpdir as tmpdir2 } from "node:os";
 import { join as join3, resolve } from "node:path";
 
@@ -32038,6 +32038,30 @@ var postComment = async (body, {
   }
 };
 
+// src/configFile.ts
+import { existsSync, readFileSync } from "node:fs";
+var notInFile = /* @__PURE__ */ new Set(["github-token", "backfill", "pr-number", "config-file"]);
+var readConfigFile = (path) => {
+  if (!existsSync(path)) return null;
+  let json;
+  try {
+    json = JSON.parse(readFileSync(path, "utf8"));
+  } catch (e) {
+    throw new Error(`${path} is not valid json: ${e.message}`);
+  }
+  if (json === null || typeof json !== "object" || Array.isArray(json)) {
+    throw new Error(`${path} must hold a json object of settings`);
+  }
+  return new Map(
+    Object.entries(json).filter(([key]) => key !== "$schema").map(([key, value]) => {
+      if (notInFile.has(key)) {
+        throw new Error(`${path}: "${key}" can't be set in the config file`);
+      }
+      return [key, typeof value === "string" ? value : JSON.stringify(value)];
+    })
+  );
+};
+
 // src/history.ts
 import { execSync as execSync2 } from "node:child_process";
 
@@ -32078,33 +32102,33 @@ var gitOut = (cmd, cwd, input2) => execSync2(cmd, {
   stdio: "pipe",
   maxBuffer: 256 * 1024 * 1024
 }).toString().trim();
-var fetchHistoryTip = (workspace, branch) => {
+var fetchHistoryTip = (workspace2, branch) => {
   try {
     gitFetch(
       `--depth=1 --no-tags origin +refs/heads/${branch}:${historyRef}`,
-      workspace
+      workspace2
     );
-    return runQuiet(`git rev-parse ${historyRef}`, workspace);
+    return runQuiet(`git rev-parse ${historyRef}`, workspace2);
   } catch {
     return null;
   }
 };
-var entriesAt = (workspace, tip, file) => {
+var entriesAt = (workspace2, tip, file) => {
   if (!tip) return [];
   try {
-    return JSON.parse(gitOut(`git show ${tip}:${file}`, workspace)).entries;
+    return JSON.parse(gitOut(`git show ${tip}:${file}`, workspace2)).entries;
   } catch {
     return [];
   }
 };
-var readHistory = (workspace, branch, file) => entriesAt(workspace, fetchHistoryTip(workspace, branch), file);
+var readHistory = (workspace2, branch, file) => entriesAt(workspace2, fetchHistoryTip(workspace2, branch), file);
 var resultFileFor = (sha, storeKey) => `${sha}-${storeKey}.json`;
-var readStoredResult = (workspace, branch, sha, storeKey) => {
-  const tip = fetchHistoryTip(workspace, branch);
+var readStoredResult = (workspace2, branch, sha, storeKey) => {
+  const tip = fetchHistoryTip(workspace2, branch);
   if (!tip) return null;
   try {
     return JSON.parse(
-      gitOut(`git show ${tip}:results/${resultFileFor(sha, storeKey)}`, workspace)
+      gitOut(`git show ${tip}:results/${resultFileFor(sha, storeKey)}`, workspace2)
     );
   } catch {
     return null;
@@ -32135,28 +32159,28 @@ var botIdentity = {
   GIT_COMMITTER_NAME: "github-actions[bot]",
   GIT_COMMITTER_EMAIL: "41898282+github-actions[bot]@users.noreply.github.com"
 };
-var appendHistory = (workspace, branch, file, added, results = {}, merge = mergeEntries) => {
+var appendHistory = (workspace2, branch, file, added, results = {}, merge = mergeEntries) => {
   const attempts = 5;
   for (let attempt = 1; ; attempt++) {
-    const tip = fetchHistoryTip(workspace, branch);
-    const entries = merge(entriesAt(workspace, tip, file), added);
-    const blob = gitOut("git hash-object -w --stdin", workspace, serialise(entries));
-    const root = tip ? gitOut(`git ls-tree ${tip}`, workspace).split("\n").filter(Boolean) : [];
+    const tip = fetchHistoryTip(workspace2, branch);
+    const entries = merge(entriesAt(workspace2, tip, file), added);
+    const blob = gitOut("git hash-object -w --stdin", workspace2, serialise(entries));
+    const root = tip ? gitOut(`git ls-tree ${tip}`, workspace2).split("\n").filter(Boolean) : [];
     const others = root.filter(
       (line) => !line.endsWith(`	${file}`) && !line.endsWith("	results")
     );
     const names = Object.keys(results);
-    const storedResults = root.some((line) => line.endsWith("	results")) ? gitOut(`git ls-tree ${tip}:results`, workspace).split("\n").filter((line) => line && !names.some((n) => line.endsWith(`	${n}`))) : [];
+    const storedResults = root.some((line) => line.endsWith("	results")) ? gitOut(`git ls-tree ${tip}:results`, workspace2).split("\n").filter((line) => line && !names.some((n) => line.endsWith(`	${n}`))) : [];
     const resultsLines = [
       ...storedResults,
       ...names.map(
-        (n) => `100644 blob ${gitOut("git hash-object -w --stdin", workspace, JSON.stringify(results[n]))}	${n}`
+        (n) => `100644 blob ${gitOut("git hash-object -w --stdin", workspace2, JSON.stringify(results[n]))}	${n}`
       )
     ];
-    const resultsTree = resultsLines.length ? [`040000 tree ${gitOut("git mktree", workspace, resultsLines.join("\n") + "\n")}	results`] : [];
+    const resultsTree = resultsLines.length ? [`040000 tree ${gitOut("git mktree", workspace2, resultsLines.join("\n") + "\n")}	results`] : [];
     const tree = gitOut(
       "git mktree",
-      workspace,
+      workspace2,
       [...others, ...resultsTree, `100644 blob ${blob}	${file}`].join("\n") + "\n"
     );
     const message = [
@@ -32165,10 +32189,10 @@ var appendHistory = (workspace, branch, file, added, results = {}, merge = merge
     ].filter(Boolean).join("; ");
     const commit = execSync2(
       `git commit-tree ${tree}${tip ? ` -p ${tip}` : ""} -m "${message}"`,
-      { cwd: workspace, stdio: "pipe", env: { ...process.env, ...botIdentity } }
+      { cwd: workspace2, stdio: "pipe", env: { ...process.env, ...botIdentity } }
     ).toString().trim();
     try {
-      runQuiet(`git push origin ${commit}:refs/heads/${branch}`, workspace);
+      runQuiet(`git push origin ${commit}:refs/heads/${branch}`, workspace2);
       console.log(`[true-site-size] history: ${message} (${branch})`);
       return;
     } catch (e) {
@@ -32187,10 +32211,10 @@ var prOfSubject = (subject) => {
   const n = /\(#(\d+)\)\s*$/.exec(subject)?.[1] ?? /^Merge pull request #(\d+)/.exec(subject)?.[1];
   return n ? Number(n) : null;
 };
-var historyEntry = (workspace, sha, configHash, measured) => {
+var historyEntry = (workspace2, sha, configHash, measured) => {
   const [epoch = "0", subject = ""] = runQuiet(
     `git show -s --format=%ct%n%s ${sha}`,
-    workspace
+    workspace2
   ).split("\n");
   const date = new Date(Number(epoch) * 1e3).toISOString();
   const base = { sha, date, subject, pr: prOfSubject(subject), configHash };
@@ -32208,11 +32232,11 @@ var historyEntry = (workspace, sha, configHash, measured) => {
   );
   return { ...base, rows, disk: measured.disk?.total ?? null };
 };
-var remoteTags = (workspace) => {
+var remoteTags = (workspace2) => {
   const tags = /* @__PURE__ */ new Map();
   let listing = "";
   try {
-    listing = gitOut("git ls-remote --tags origin", workspace);
+    listing = gitOut("git ls-remote --tags origin", workspace2);
   } catch {
     return tags;
   }
@@ -32227,22 +32251,22 @@ var remoteTags = (workspace) => {
   }
   return tags;
 };
-var backfillCommits = (workspace, spec, defaultBranch, releaseTag) => {
-  const shallow = runQuiet("git rev-parse --is-shallow-repository", workspace) === "true";
+var backfillCommits = (workspace2, spec, defaultBranch, releaseTag) => {
+  const shallow = runQuiet("git rev-parse --is-shallow-repository", workspace2) === "true";
   gitFetch(
     `--tags${shallow ? " --unshallow" : ""} origin +refs/heads/${defaultBranch}:refs/remotes/origin/${defaultBranch}`,
-    workspace
+    workspace2
   );
   const resolve2 = (name) => {
     for (const candidate of [name, `origin/${name}`]) {
       try {
-        return runQuiet(`git rev-parse --verify --quiet ${candidate}^{commit}`, workspace);
+        return runQuiet(`git rev-parse --verify --quiet ${candidate}^{commit}`, workspace2);
       } catch {
       }
     }
     throw new Error(`backfill: cannot resolve "${name}" to a commit`);
   };
-  const firstParents = (revs) => gitOut(`git rev-list --first-parent ${revs}`, workspace).split("\n").filter(Boolean);
+  const firstParents = (revs) => gitOut(`git rev-list --first-parent ${revs}`, workspace2).split("\n").filter(Boolean);
   const commitsOf = (part) => {
     if (/^\d+$/.test(part)) {
       return firstParents(`--max-count=${part} origin/${defaultBranch}`);
@@ -32251,7 +32275,7 @@ var backfillCommits = (workspace, spec, defaultBranch, releaseTag) => {
     if (releases) {
       return gitOut(
         `git tag --merged origin/${defaultBranch} --sort=-v:refname`,
-        workspace
+        workspace2
       ).split("\n").filter((tag) => releaseTag.test(tag)).slice(0, Number(releases[1])).map(resolve2);
     }
     if (part.includes("..")) {
@@ -32488,23 +32512,61 @@ ${tableRows.join("\n")}
 `;
 };
 
+// src/localBase.ts
+var quoted = (s) => `'${s.replaceAll("'", "'\\''")}'`;
+var commitOf = (workspace2, ref) => {
+  try {
+    return runQuiet(
+      `git rev-parse --verify --quiet --end-of-options ${quoted(`${ref}^{commit}`)}`,
+      workspace2
+    );
+  } catch {
+    return null;
+  }
+};
+var resolveLocalBase = (workspace2, ref) => commitOf(workspace2, ref) ?? commitOf(workspace2, `origin/${ref}`);
+var branchPoint = (workspace2) => {
+  const defaultBranch = [
+    () => runQuiet("git symbolic-ref --quiet --short refs/remotes/origin/HEAD", workspace2),
+    () => "origin/main",
+    () => "origin/master",
+    () => "main",
+    () => "master"
+  ].map((candidate) => {
+    try {
+      return candidate();
+    } catch {
+      return null;
+    }
+  }).find((ref) => ref !== null && commitOf(workspace2, ref) !== null);
+  if (!defaultBranch) return null;
+  try {
+    return {
+      sha: runQuiet(`git merge-base HEAD ${quoted(defaultBranch)}`, workspace2),
+      label: `where this left ${defaultBranch}`
+    };
+  } catch {
+    return null;
+  }
+};
+
 // src/measure.ts
 var import_chrome_remote_interface = __toESM(require_chrome_remote_interface(), 1);
 import { execFileSync, spawn } from "node:child_process";
 
 // src/serve.ts
 import { createHash, createPublicKey } from "node:crypto";
-import { createReadStream, existsSync, statSync } from "node:fs";
+import { createReadStream, existsSync as existsSync2, statSync } from "node:fs";
 import { createSecureServer } from "node:http2";
 import { extname, join, normalize, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { brotliCompressSync, constants, gzipSync } from "node:zlib";
 import * as zlib from "node:zlib";
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync as readFileSync2, readdirSync } from "node:fs";
 var certDir = fileURLToPath(new URL("./cert/", import.meta.url));
 var certSpkiHash = createHash("sha256").update(
   createPublicKey(
-    readFileSync(join(certDir, "localhost-cert.pem"))
+    readFileSync2(join(certDir, "localhost-cert.pem"))
   ).export({ type: "spki", format: "der" })
 ).digest("base64");
 var mimeTypes = {
@@ -32588,7 +32650,7 @@ var assertExtensionsValid = (extensions) => {
 };
 var transferSize = (file, compression, level, alsoCompress) => {
   if (compression !== "none" && isCompressed(file, alsoCompress)) {
-    return compress(readFileSync(file), compression, level).length;
+    return compress(readFileSync2(file), compression, level).length;
   }
   return statSync(file).size;
 };
@@ -32615,8 +32677,8 @@ var serve = (dir, compression, level = null, alsoCompress = []) => new Promise((
   let acceptEncodingSample = null;
   const server = createSecureServer(
     {
-      cert: readFileSync(join(certDir, "localhost-cert.pem")),
-      key: readFileSync(join(certDir, "localhost-key.pem")),
+      cert: readFileSync2(join(certDir, "localhost-cert.pem")),
+      key: readFileSync2(join(certDir, "localhost-key.pem")),
       allowHTTP1: true
     },
     (req, res) => {
@@ -32626,13 +32688,13 @@ var serve = (dir, compression, level = null, alsoCompress = []) => new Promise((
         res.writeHead(403).end();
         return;
       }
-      if (!existsSync(filePath) || statSync(filePath).isDirectory()) {
+      if (!existsSync2(filePath) || statSync(filePath).isDirectory()) {
         const indexPath = join(filePath, "index.html");
-        if (existsSync(indexPath)) {
+        if (existsSync2(indexPath)) {
           filePath = indexPath;
         } else {
           filePath = join(dir, "index.html");
-          if (!existsSync(filePath)) {
+          if (!existsSync2(filePath)) {
             res.writeHead(404).end("not found");
             return;
           }
@@ -32649,7 +32711,7 @@ var serve = (dir, compression, level = null, alsoCompress = []) => new Promise((
         createReadStream(filePath).pipe(res);
         return;
       }
-      const raw = readFileSync(filePath);
+      const raw = readFileSync2(filePath);
       const body = compress(raw, compression, level);
       res.setHeader("Content-Encoding", compression);
       res.end(body);
@@ -32680,7 +32742,7 @@ var serve = (dir, compression, level = null, alsoCompress = []) => new Promise((
 });
 
 // src/measure.ts
-import { existsSync as existsSync2, mkdtempSync, rmSync } from "node:fs";
+import { existsSync as existsSync3, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join as join2 } from "node:path";
 var lowPriorities = /* @__PURE__ */ new Set(["Low", "VeryLow"]);
@@ -32694,7 +32756,7 @@ var chromeCandidates = [
   "/Applications/Chromium.app/Contents/MacOS/Chromium"
 ].filter((c) => Boolean(c));
 var findChrome = () => {
-  const found = chromeCandidates.find((c) => existsSync2(c));
+  const found = chromeCandidates.find((c) => existsSync3(c));
   if (!found) {
     throw new Error(
       `no Chrome found - set CHROME_PATH. Tried: ${chromeCandidates.join(", ")}`
@@ -33255,41 +33317,142 @@ var prsBelow = async (baseRef, { apiUrl, repo, token }) => {
   }
   return below;
 };
-var parentsOf = (workspace, commitish) => {
-  const [headers = ""] = runQuiet(`git cat-file -p ${commitish}`, workspace).split("\n\n");
+var parentsOf = (workspace2, commitish) => {
+  const [headers = ""] = runQuiet(`git cat-file -p ${commitish}`, workspace2).split("\n\n");
   return [...headers.matchAll(/^parent (\w+)$/gm)].map((m) => m[1]);
 };
-var mergedHead = (workspace, sha) => {
-  const parents = parentsOf(workspace, sha);
+var mergedHead = (workspace2, sha) => {
+  const parents = parentsOf(workspace2, sha);
   return parents.length === 2 ? parents[1] : null;
 };
-var mergedOnto = (workspace, prHeadSha) => {
-  const parents = parentsOf(workspace, "HEAD");
+var mergedOnto = (workspace2, prHeadSha) => {
+  const parents = parentsOf(workspace2, "HEAD");
   return parents.length === 2 && parents[1] === prHeadSha ? parents[0] : null;
+};
+
+// src/textReport.ts
+var filesShown = 8;
+var formatText = (head, bases, {
+  headDisk,
+  limits,
+  stripHash,
+  minimumChangeThreshold,
+  spreadToleranceBytes
+}) => {
+  const delta = (h, b) => {
+    const d = h - b;
+    if (d === 0 || Math.abs(d) < minimumChangeThreshold) return "no change";
+    const sign = d > 0 ? "+" : "-";
+    const pct = b === 0 ? "" : ` (${sign}${Math.abs(d / b * 100).toFixed(1)}%)`;
+    return `${sign}${formatBytes(Math.abs(d))}${pct}`;
+  };
+  const sizeIn = (b, name) => b.results?.find((r) => r.name === name)?.bytes ?? null;
+  const sum = (sizes) => sizes.reduce(
+    (a, s) => a === null || s === null ? null : a + s,
+    0
+  );
+  const line = (label, size, inBase) => [
+    label,
+    formatBytes(size),
+    ...bases.map((b) => {
+      const was = inBase(b);
+      return size === null || was === null ? "\u2014" : delta(size, was);
+    })
+  ];
+  const table = [["", "size", ...bases.map((b) => `vs ${b.ref}`)]];
+  for (const visit of new Set(head.map((r) => r.visit ?? 0))) {
+    const rows = head.filter((r) => (r.visit ?? 0) === visit);
+    for (const r of rows) {
+      table.push(line(r.name, r.bytes ?? null, (b) => sizeIn(b, r.name)));
+    }
+    if (rows.length > 1) {
+      const name = rows[0].visitName;
+      table.push(
+        line(
+          `total${name ? ` (${name})` : ""}`,
+          sum(rows.map((r) => r.bytes ?? null)),
+          (b) => sum(rows.map((r) => sizeIn(b, r.name)))
+        )
+      );
+    }
+  }
+  if (headDisk) {
+    table.push(line("built size on disk", headDisk.total, (b) => b.disk?.total ?? null));
+  }
+  const widths = table[0].map((_, c) => Math.max(...table.map((r) => r[c].length)));
+  const lines = table.map(
+    (r) => r.map((cell2, c) => cell2.padEnd(widths[c])).join("   ").trimEnd()
+  );
+  for (const r of head.filter((h) => h.error)) {
+    lines.push("", `! ${r.name} could not be measured: ${r.error}`);
+  }
+  for (const b of bases.filter((base) => !base.results)) {
+    lines.push("", `! ${b.ref} could not be measured: ${b.error ?? "unknown"}`);
+  }
+  const spread = Math.max(0, ...head.map((h) => h.bytesSpread ?? 0));
+  if (spread > spreadToleranceBytes) {
+    lines.push("", `! repeat runs differed by ${formatBytes(spread)} - don't trust small changes`);
+  }
+  if (limits.length) {
+    lines.push(
+      "",
+      ...limits.map((l) => `${limitFailed(l) ? "! " : ""}${l.name}: ${limitStanding(l)}`)
+    );
+  }
+  const strip = stripHash ? new RegExp(stripHash, "g") : null;
+  const filesOf = (r) => {
+    const files = /* @__PURE__ */ new Map();
+    for (const { url, bytes, ignored } of r?.requestLog ?? []) {
+      if (ignored) continue;
+      const path = url.startsWith("blob:") ? "(blob)" : new URL(url).pathname;
+      const file = strip ? path.replace(strip, ".") : path;
+      files.set(file, (files.get(file) ?? 0) + bytes);
+    }
+    return files;
+  };
+  for (const b of bases) {
+    for (const r of head) {
+      const was = b.results?.find((x) => x.name === r.name);
+      if (r.error || !was || was.error) continue;
+      const now = filesOf(r);
+      const then = filesOf(was);
+      const changed = [.../* @__PURE__ */ new Set([...now.keys(), ...then.keys()])].map((f) => ({ f, h: now.get(f), b: then.get(f) })).map((x) => ({ ...x, d: (x.h ?? 0) - (x.b ?? 0) })).filter(({ d }) => d !== 0 && Math.abs(d) >= minimumChangeThreshold).sort((x, y) => Math.abs(y.d) - Math.abs(x.d));
+      if (!changed.length) continue;
+      lines.push("", `${r.name}, files changed vs ${b.ref}:`);
+      for (const { f, h, b: bb, d } of changed.slice(0, filesShown)) {
+        const note = bb === void 0 ? " (new)" : h === void 0 ? " (gone)" : "";
+        lines.push(`  ${`${d > 0 ? "+" : "-"}${formatBytes(Math.abs(d))}`.padStart(10)}  ${f}${note}`);
+      }
+      if (changed.length > filesShown) {
+        lines.push(`  ...and ${changed.length - filesShown} more`);
+      }
+    }
+  }
+  return lines.join("\n");
 };
 
 // src/workspaceGit.ts
 import { rmSync as rmSync2 } from "node:fs";
-var gitIsUsable = (workspace) => {
+var gitIsUsable = (workspace2) => {
   try {
-    runQuiet("git rev-parse --git-dir", workspace);
+    runQuiet("git rev-parse --git-dir", workspace2);
     return true;
   } catch {
     return false;
   }
 };
-var baseComparisonBlocker = (workspace) => {
+var baseComparisonBlocker = (workspace2) => {
   if (process.env["ACT"] && !process.env["TRUE_SITE_SIZE_ALLOW_DESTRUCTIVE"]) {
     return "running locally under act, where the workspace can be your own working directory (`act --bind`) - measuring a base would run clean-command in it and register a git worktree in its repository. Set TRUE_SITE_SIZE_ALLOW_DESTRUCTIVE=1 to compare anyway, on a checkout you are happy to lose";
   }
-  if (!gitIsUsable(workspace)) {
+  if (!gitIsUsable(workspace2)) {
     return "the workspace is not a usable git repository (a git worktree checkout, whose .git file points at a gitdir that is not here?)";
   }
   return null;
 };
 var addedWorktrees = /* @__PURE__ */ new Map();
 var removeAll = () => {
-  for (const [dir, workspace] of addedWorktrees) removeBaseWorktree(workspace, dir);
+  for (const [dir, workspace2] of addedWorktrees) removeBaseWorktree(workspace2, dir);
 };
 var cleanupHandlersRegistered = false;
 var registerCleanupHandlers = () => {
@@ -33303,25 +33466,25 @@ var registerCleanupHandlers = () => {
     });
   }
 };
-var addBaseWorktree = (workspace, dir, commitish) => {
+var addBaseWorktree = (workspace2, dir, commitish) => {
   registerCleanupHandlers();
   rmSync2(dir, { recursive: true, force: true });
   try {
-    runQuiet("git worktree prune", workspace);
+    runQuiet("git worktree prune", workspace2);
   } catch {
   }
-  addedWorktrees.set(dir, workspace);
-  run(`git worktree add --detach ${dir} ${commitish}`, workspace);
+  addedWorktrees.set(dir, workspace2);
+  run(`git worktree add --detach ${dir} ${commitish}`, workspace2);
 };
-var removeBaseWorktree = (workspace, dir) => {
+var removeBaseWorktree = (workspace2, dir) => {
   addedWorktrees.delete(dir);
   try {
-    run(`git worktree remove --force ${dir}`, workspace);
+    run(`git worktree remove --force ${dir}`, workspace2);
   } catch {
   }
   rmSync2(dir, { recursive: true, force: true });
   try {
-    runQuiet("git worktree prune", workspace);
+    runQuiet("git worktree prune", workspace2);
   } catch {
   }
 };
@@ -33329,8 +33492,13 @@ var removeBaseWorktree = (workspace, dir) => {
 // src/main.ts
 var measuresAs = { "f4c3fdc3ddd0": "658cf2136d4f" };
 var measureVersion = false ? "source" : measuresAs["f4c3fdc3ddd0"] ?? "f4c3fdc3ddd0";
+var local = process.env["TRUE_SITE_SIZE_LOCAL"] ? JSON.parse(process.env["TRUE_SITE_SIZE_LOCAL"]) : null;
+var workspace = local?.workspace ?? process.env["GITHUB_WORKSPACE"] ?? process.cwd();
+var fileSettings = /* @__PURE__ */ new Map();
+var knownSettings = /* @__PURE__ */ new Set();
 var input = (name, fallback, { allowEmpty = false } = {}) => {
-  const v = process.env[`INPUT_${name.toUpperCase().replaceAll("-", "_")}`];
+  knownSettings.add(name);
+  const v = fileSettings.get(name) ?? process.env[`INPUT_${name.toUpperCase().replaceAll("-", "_")}`];
   if (v === void 0) return fallback;
   if (v === "" && !allowEmpty) return fallback;
   return v;
@@ -33378,7 +33546,7 @@ var buildAndMeasure = async (checkoutDir, config) => {
   if (config.installCommand) run(config.installCommand, checkoutDir);
   if (config.buildCommand) run(config.buildCommand, checkoutDir);
   const serveDir = resolve(checkoutDir, config.serveDir);
-  if (!existsSync3(serveDir)) {
+  if (!existsSync4(serveDir)) {
     throw new Error(`serve-dir does not exist after build: ${serveDir}`);
   }
   const disk = config.measureDisk ? diskSizes(
@@ -33413,6 +33581,20 @@ var buildAndMeasure = async (checkoutDir, config) => {
   }
 };
 var main = async () => {
+  const configFile = input("config-file", "true-site-size.json");
+  const settings = readConfigFile(
+    local?.configFile ?? resolve(workspace, configFile)
+  );
+  if (settings) {
+    fileSettings = settings;
+    console.log(
+      `[true-site-size] from ${local?.configFile ?? configFile}: ${[...settings.keys()].join(", ")}`
+    );
+  } else if (local || configFile !== "true-site-size.json") {
+    throw new Error(
+      `no config file at ${local?.configFile ?? resolve(workspace, configFile)}${local ? ` - the local command takes its settings from it (see the README's "Running locally")` : ""}`
+    );
+  }
   const journeyInput = input("journey", "");
   const scenarios = JSON.parse(input("scenarios", "[]"));
   const scenarioSugar = scenarios.flatMap((s, i) => [
@@ -33477,6 +33659,17 @@ var main = async () => {
     failOnUnmeasured: input("fail-on-unmeasured", "false") === "true",
     token: input("github-token", process.env["GITHUB_TOKEN"] ?? "")
   };
+  const unknown = [...fileSettings.keys()].filter((k) => !knownSettings.has(k));
+  if (unknown.length) {
+    throw new Error(`unknown setting in the config file: ${unknown.join(", ")}`);
+  }
+  if (local) {
+    config.cleanCommand = "";
+    config.comment = false;
+    config.historyBranch = "";
+    config.backfill = "";
+    if (local.runs) config.runs = local.runs;
+  }
   if (config.backfill && !config.historyBranch) {
     throw new Error("backfill needs a history-branch to record into");
   }
@@ -33494,7 +33687,6 @@ var main = async () => {
     );
     process.exit(1);
   }, config.timeoutMs).unref();
-  const workspace = process.env["GITHUB_WORKSPACE"] ?? process.cwd();
   const baseSkippedReason = baseComparisonBlocker(workspace);
   if (baseSkippedReason) {
     console.warn(
@@ -33502,6 +33694,7 @@ var main = async () => {
     );
   }
   const logBreakdown = (label, results) => {
+    if (local && !local.verbose) return;
     for (const r of results) {
       if (r.error) {
         console.log(`[true-site-size] ${label} / ${r.name}: ${r.error}`);
@@ -33571,8 +33764,12 @@ var main = async () => {
       );
     }
   };
-  const cacheDir = process.env["TRUE_SITE_SIZE_CACHE_DIR"] ?? (process.env["GITHUB_ACTIONS"] ? join3(homedir(), ".true-site-size-cache") : null);
-  const baseDir = join3(process.env["RUNNER_TEMP"] ?? tmpdir2(), "true-site-size-base");
+  const cacheDir = process.env["TRUE_SITE_SIZE_CACHE_DIR"] ?? (process.env["GITHUB_ACTIONS"] || local ? join3(homedir(), ".true-site-size-cache") : null);
+  const baseDir = join3(
+    process.env["RUNNER_TEMP"] ?? tmpdir2(),
+    // on a developer's machine, other runs may be going
+    local ? `true-site-size-base-${process.pid}` : "true-site-size-base"
+  );
   let cleaned = false;
   const cleanOnce = () => {
     if (config.cleanCommand && !cleaned) {
@@ -33580,8 +33777,8 @@ var main = async () => {
       cleaned = true;
     }
   };
-  const eventPath = process.env["GITHUB_EVENT_PATH"];
-  const event = eventPath && existsSync3(eventPath) ? JSON.parse(await import("node:fs").then((fs) => fs.readFileSync(eventPath, "utf8"))) : {};
+  const eventPath = local ? void 0 : process.env["GITHUB_EVENT_PATH"];
+  const event = eventPath && existsSync4(eventPath) ? JSON.parse(await import("node:fs").then((fs) => fs.readFileSync(eventPath, "utf8"))) : {};
   const defaultBranch = event.repository?.default_branch ?? "main";
   const historyFile = historyFileFor(config.commentKey);
   const backfill = async () => {
@@ -33651,7 +33848,11 @@ var main = async () => {
     return;
   }
   console.log("[true-site-size] measuring head...");
-  const { results: head, disk: headDisk } = await buildAndMeasure(workspace, config);
+  const { results: head, disk: headDisk } = await buildAndMeasure(workspace, {
+    ...config,
+    ...local && !local.install && { installCommand: "" },
+    ...local && !local.build && { buildCommand: "" }
+  });
   logBreakdown("head", head);
   if (headDisk) {
     console.log(
@@ -33682,8 +33883,18 @@ var main = async () => {
   const measureBaseRef = async (ref, { at = ref, label } = {}) => {
     const base = { ref: label ?? ref, sha: null, describe: null, url: null };
     try {
-      gitFetch(`--tags --depth=100 origin ${at}`, workspace);
-      base.sha = execSync3("git rev-parse FETCH_HEAD", { cwd: workspace }).toString().trim();
+      if (local) {
+        base.sha = resolveLocalBase(workspace, at);
+        if (!base.sha) {
+          base.error = `no "${ref}" in this repo - is it spelt right, or not fetched yet?`;
+          base.results = null;
+          base.disk = null;
+          return base;
+        }
+      } else {
+        gitFetch(`--tags --depth=100 origin ${at}`, workspace);
+        base.sha = execSync3("git rev-parse FETCH_HEAD", { cwd: workspace }).toString().trim();
+      }
     } catch {
       console.warn(`[true-site-size] could not fetch base ref "${ref}"`);
       base.error = `could not fetch ref "${ref}" - does it exist on origin?`;
@@ -33693,7 +33904,7 @@ var main = async () => {
     }
     try {
       if (label === void 0) {
-        base.describe = execSync3("git describe --tags FETCH_HEAD", {
+        base.describe = execSync3(`git describe --tags ${base.sha}`, {
           cwd: workspace
         }).toString().trim();
       }
@@ -33721,8 +33932,12 @@ var main = async () => {
       logBreakdown(`base ${ref} (stored)`, base.results);
       return base;
     }
-    const cacheFile = cacheDir ? join3(cacheDir, `base-${base.sha}-${configHash}.json`) : null;
-    const cached = cacheFile && existsSync3(cacheFile) ? JSON.parse(readFileSync2(cacheFile, "utf8")) : null;
+    const cacheFile = cacheDir ? (
+      // a runner's cache is short-lived, but a developer's outlasts updates
+      // to chrome and to this, which the store key also covers
+      join3(cacheDir, `base-${base.sha}-${local ? storeKey : configHash}.json`)
+    ) : null;
+    const cached = cacheFile && existsSync4(cacheFile) ? JSON.parse(readFileSync3(cacheFile, "utf8")) : null;
     if (cached && !Array.isArray(cached)) {
       base.results = cached.results;
       base.disk = cached.disk ?? null;
@@ -33785,7 +34000,17 @@ var main = async () => {
     label: "stack parent"
   });
   if (belowBase) bases.push(belowBase);
-  for (const ref of compareRefs) {
+  if (local && !local.bases && !config.baseRefs.length && !baseSkippedReason) {
+    const point = branchPoint(workspace);
+    if (point) {
+      bases.push(await measureBaseRef(point.label, { at: point.sha, label: point.label }));
+    } else {
+      console.warn(
+        "[true-site-size] no default branch found to compare against - name a ref with --base"
+      );
+    }
+  }
+  for (const ref of !baseSkippedReason && local?.bases || compareRefs) {
     bases.push(await measureBaseRef(ref));
   }
   let historySection = "";
@@ -33911,7 +34136,16 @@ var main = async () => {
     limits,
     historySection
   });
-  console.log(body);
+  if (local) {
+    console.log(
+      `
+${formatText(head, bases, { ...config, headDisk, limits })}
+`
+    );
+    if (local.markdown) writeFileSync(local.markdown, body);
+  } else {
+    console.log(body);
+  }
   const issueNumber = config.prNumber ? Number(config.prNumber) : event.pull_request?.number;
   if (config.comment && issueNumber && config.token) {
     await postComment(body, {
@@ -33923,7 +34157,7 @@ var main = async () => {
     });
     console.log("[true-site-size] comment posted");
   }
-  const summaryPath = process.env["GITHUB_STEP_SUMMARY"];
+  const summaryPath = local ? void 0 : process.env["GITHUB_STEP_SUMMARY"];
   if (summaryPath) {
     await import("node:fs").then((fs) => fs.appendFileSync(summaryPath, body));
   }
@@ -33939,6 +34173,10 @@ var main = async () => {
     process.exitCode = 1;
   }
   for (const check of limits) {
+    if (local) {
+      if (limitFailed(check)) process.exitCode = 1;
+      continue;
+    }
     const exact = `${check.bytes === null ? "" : `${check.bytes} bytes, `}limit ${check.maxBytes} bytes`;
     if (limitFailed(check)) {
       console.error(
@@ -33953,6 +34191,6 @@ var main = async () => {
   }
 };
 main().catch((e) => {
-  console.error(e);
+  console.error(local && !local.verbose ? `true-site-size: ${e.message}` : e);
   process.exit(1);
 });

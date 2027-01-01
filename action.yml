@@ -10,6 +10,13 @@ branding:
   color: blue
 
 inputs:
+  config-file:
+    description: >
+      a json file of settings, read if it's there: an object whose keys are
+      the names of these inputs (all but github-token, backfill and pr-number),
+      with the journey as a plain array. What it sets wins over the same input
+      here. The local command (see the README) reads the same file.
+    default: "true-site-size.json"
   journey:
     description: >
       JSON array of steps measuring an interactive journey in one browser
@@ -256,6 +263,7 @@ runs:
     - run: node "${{ github.action_path }}/dist/main.mjs"
       shell: bash
       env:
+        INPUT_CONFIG_FILE: ${{ inputs.config-file }}
         INPUT_SCENARIOS: ${{ inputs.scenarios }}
         INPUT_JOURNEY: ${{ inputs.journey }}
         INPUT_IGNORE_URL_PATTERNS: ${{ inputs.ignore-url-patterns }}

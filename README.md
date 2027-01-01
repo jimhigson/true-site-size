@@ -434,10 +434,38 @@ way the comment notes the reuse and when the base was measured. Only
 fully-successful base measurements are cached; the branch stores failures too
 (see History).
 
+## The config file
+
+Settings can live in a `true-site-size.json` at the top of the repo, which both
+the action and [local mode](#running-locally) read. The keys are the names of the
+[inputs](#inputs), and the values can be plain JSON:
+
+```json
+{
+  "install-command": "npm ci",
+  "build-command": "npm run build",
+  "compression": "br",
+  "journey": [
+    { "goto": "/" },
+    { "row": "main menu", "mark": "menu-ready", "maxBytes": 300000 }
+  ]
+}
+```
+
+- A setting in the file wins over the same input in the workflow, so move each
+  one rather than copying it. Anything not in the file still comes from the
+  workflow, such as `base-refs` worked out by an earlier step.
+- `github-token`, `backfill` and `pr-number` belong to one run, so they can't be
+  set in the file. A name that isn't an input is an error.
+- Moving the same settings from the workflow into the file doesn't re-measure
+  anything or restart the history chart.
+- `config-file` names a different file, eg when one repo measures several apps.
+
 ## Inputs
 
 | input | default | |
 | --- | --- | --- |
+| `config-file` | `true-site-size.json` | JSON file of settings, read if it's there - see [the config file](#the-config-file) |
 | `journey` | — | JSON array of steps (see above); takes precedence over `scenarios` |
 | `scenarios` | — | sugar: JSON array of `{name, url, mark}`, each a goto+row |
 | `install-command` | `""` | run in each checkout before building (empty skips) |
@@ -491,7 +519,98 @@ they can be set for local/advanced runs (eg under [`act`](https://github.com/nek
 | `TRUE_SITE_SIZE_OUTPUT_FILE` | also write the comment markdown to this file. Useful for local runs (eg `act`, where `GITHUB_STEP_SUMMARY` lives inside the container and isn't readable on the host) that want to read the report back out |
 | `TRUE_SITE_SIZE_ALLOW_DESTRUCTIVE` | measure base refs even under `act` (see below) — set it only on a checkout you are content to have cleaned and worktree'd into |
 
-## Running locally under act
+## Running locally
+
+There are two ways, and they answer different questions:
+
+| | local mode | under `act` |
+| --- | --- | --- |
+| good for | **speed** - a quick edit, measure, edit loop | **accuracy** - the closest to what CI will say |
+| runs | straight on your machine, with your Chrome, Node and OS | the real workflow, in a Linux container like the runner's |
+| needs | Chrome, Node and a [config file](#the-config-file) | Docker and [`act`](https://github.com/nektos/act) |
+| compares with a base | yes, by default | yes, with the flag shown below |
+
+Local mode measures the same way, but your OS and Chrome version can differ from
+the runner's, and so can the sizes. It builds the bases on your machine too, so
+the *differences* it shows are like for like; take the absolute sizes, and
+anything close to a [size limit](#size-limits), from `act` or from CI itself.
+
+### Local mode: faster
+
+With a [`true-site-size.json`](#the-config-file) at the top of your repo, run
+this anywhere in it:
+
+```sh
+npx github:jimhigson/true-site-size
+```
+
+It builds and measures your working tree, uncommitted edits included, and prints
+the sizes against the commit where your branch left the default branch:
+
+```
+                     size     vs where this left origin/main
+load                 5.9 kB   +3.9 kB (+197.8%)
+more                 181 B    no change
+total (game)         6.1 kB   +3.9 kB (+178.7%)
+built size on disk   5.1 kB   +3.9 kB (+327.0%)
+
+load, files changed vs where this left origin/main:
+     +3.9 kB  /lazy.js
+```
+
+| option | |
+| --- | --- |
+| `--base <ref>` | compare against this ref instead; repeat it for more. `--base HEAD` shows what your uncommitted edits change |
+| `--no-base` | don't compare - the quickest |
+| `--no-build` | measure what's already in `serve-dir` |
+| `--install` | run `install-command` in your checkout first; by default it uses what you have installed |
+| `--runs <n>` | measure this many times, in place of the config's `runs` |
+| `--markdown <file>` | also write the report as the action would comment it |
+| `--config <file>` | use another config file |
+| `--verbose` | list every request |
+
+- **Your checkout** is built in place, so `build-command` replaces your built
+  files. Otherwise it's left alone: `clean-command` is never run there, and
+  nothing is fetched, pushed or commented.
+- **Bases** are refs as your repo has them, so `git fetch` first for the latest.
+  Each is installed and built in a temporary git worktree, and its result kept
+  in `~/.true-site-size-cache`, so only the first run against a commit is slow.
+- **Going over a `maxBytes` limit** exits with status 1, as in CI.
+- **Not included:** the history charts and the stack parent column.
+
+### Under act: more accurate
+
+[`act`](https://github.com/nektos/act) runs your workflow file itself in Docker.
+From the top of your repo:
+
+```sh
+echo '{"pull_request":{"base":{"ref":"main"}}}' > /tmp/event.json
+mkdir -p /tmp/tss
+act pull_request -W .github/workflows/your-workflow.yml \
+  --container-architecture linux/amd64 \
+  -P ubuntu-latest=catthehacker/ubuntu:act-latest \
+  -e /tmp/event.json \
+  --env TRUE_SITE_SIZE_OUTPUT_FILE=/tmp/tss/report.md \
+  --env TRUE_SITE_SIZE_ALLOW_DESTRUCTIVE=1 \
+  --container-options "-v /tmp/tss:/tmp/tss"
+```
+
+The report is left in `/tmp/tss/report.md`. `TRUE_SITE_SIZE_ALLOW_DESTRUCTIVE`
+turns on the comparison with the base, which is fetched from `origin`. It's safe
+here because `act` works on a copy of your checkout - **leave it out if you add
+`--bind`**, for the reasons below. That image has no Chrome, and Chrome
+won't run as root (as `act` does) with its sandbox on, so the workflow needs a
+step before this action to install it:
+
+```yaml
+- if: ${{ env.ACT }}
+  run: |
+    curl -fsSLo /tmp/chrome.deb https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
+    apt-get update && apt-get install -y /tmp/chrome.deb
+    printf '#!/bin/sh\nexec google-chrome-stable --no-sandbox "$@"\n' > /usr/local/bin/chrome-no-sandbox
+    chmod +x /usr/local/bin/chrome-no-sandbox
+    echo CHROME_PATH=/usr/local/bin/chrome-no-sandbox >> "$GITHUB_ENV"
+```
 
 Measuring a base ref writes to the workspace: it runs `clean-command` there
 (often `rm -rf dist node_modules`) and registers a git worktree in its
@@ -499,7 +618,8 @@ repository (checked out under the runner's temp dir). On a runner that is a thro
 under [`act --bind`](https://github.com/nektos/act) the workspace is your own
 working directory, where neither is welcome. So whenever `$ACT` is set the base
 comparison is skipped and the report covers head alone, saying so in place of
-the comparison columns. `TRUE_SITE_SIZE_ALLOW_DESTRUCTIVE=1` compares anyway.
+the comparison columns. To compare anyway, on a checkout you're content to have
+cleaned, add `--env TRUE_SITE_SIZE_ALLOW_DESTRUCTIVE=1`.
 
 The comparison is skipped the same way, with the same head-only report, when
 git cannot work in the workspace at all — as when the checkout is itself a git

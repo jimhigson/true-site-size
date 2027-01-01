@@ -5,6 +5,7 @@ import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 import { formatComment, postComment } from "./comment.ts";
+import { readConfigFile } from "./configFile.ts";
 import { formatBytes, formatDuration } from "./formatBytes.ts";
 import {
   appendHistory,
@@ -21,6 +22,7 @@ import {
 } from "./history.ts";
 import { formatHistory } from "./historyChart.ts";
 import { assertLimitsValid, checkLimits, limitFailed, limitStanding } from "./limits.ts";
+import { branchPoint, resolveLocalBase } from "./localBase.ts";
 import { chromeMajorVersion, measure } from "./measure.ts";
 import { gitFetch, run, runQuiet } from "./run.ts";
 import {
@@ -30,6 +32,7 @@ import {
   serve,
 } from "./serve.ts";
 import { mergedHead, mergedOnto, prsBelow } from "./stack.ts";
+import { formatText } from "./textReport.ts";
 import {
   addBaseWorktree,
   baseComparisonBlocker,
@@ -42,6 +45,7 @@ import type {
   Config,
   HistoryEntry,
   JourneyStep,
+  LocalOptions,
   RowResult,
   StackedPr,
 } from "./types.ts";
@@ -66,7 +70,25 @@ const measureVersion =
   );
 
 /**
- * read an action input (the INPUT_* convention used by github actions).
+ * set when run by the local command (cli.ts) rather than as the action: the
+ * workspace is then a developer's own checkout, to be built in and otherwise
+ * left alone, and the report is for their terminal
+ */
+const local: LocalOptions | null =
+  process.env["TRUE_SITE_SIZE_LOCAL"] ?
+    JSON.parse(process.env["TRUE_SITE_SIZE_LOCAL"])
+  : null;
+
+const workspace =
+  local?.workspace ?? process.env["GITHUB_WORKSPACE"] ?? process.cwd();
+
+/** the settings from the config file, which the action's inputs give way to */
+let fileSettings = new Map<string, string>();
+/** every setting asked for, to tell a misspelt one in the file by */
+const knownSettings = new Set<string>();
+
+/**
+ * read a setting: from the config file, else an action input (the INPUT_* convention used by github actions).
  * An empty string counts as explicitly set when allowEmpty is given - eg
  * build-command "" means "skip the build", not "use the default"
  */
@@ -75,7 +97,8 @@ const input = (
   fallback: string,
   { allowEmpty = false }: { allowEmpty?: boolean } = {},
 ) => {
-  const v = process.env[`INPUT_${name.toUpperCase().replaceAll("-", "_")}`];
+  knownSettings.add(name);
+  const v = fileSettings.get(name) ?? process.env[`INPUT_${name.toUpperCase().replaceAll("-", "_")}`];
   if (v === undefined) return fallback;
   if (v === "" && !allowEmpty) return fallback;
   return v;
@@ -188,6 +211,21 @@ const buildAndMeasure = async (
 };
 
 const main = async () => {
+  const configFile = input("config-file", "true-site-size.json");
+  const settings = readConfigFile(
+    local?.configFile ?? resolve(workspace, configFile),
+  );
+  if (settings) {
+    fileSettings = settings;
+    console.log(
+      `[true-site-size] from ${local?.configFile ?? configFile}: ${[...settings.keys()].join(", ")}`,
+    );
+  } else if (local || configFile !== "true-site-size.json") {
+    throw new Error(
+      `no config file at ${local?.configFile ?? resolve(workspace, configFile)}${local ? " - the local command takes its settings from it (see the README's \"Running locally\")" : ""}`,
+    );
+  }
+
   // a journey is the full step language; the simpler `scenarios` input is
   // sugar for goto/row pairs
   const journeyInput = input("journey", "");
@@ -260,6 +298,18 @@ const main = async () => {
     failOnUnmeasured: input("fail-on-unmeasured", "false") === "true",
     token: input("github-token", process.env["GITHUB_TOKEN"] ?? ""),
   };
+  const unknown = [...fileSettings.keys()].filter((k) => !knownSettings.has(k));
+  if (unknown.length) {
+    throw new Error(`unknown setting in the config file: ${unknown.join(", ")}`);
+  }
+  if (local) {
+    // a developer's checkout is never cleaned, and nothing leaves the machine
+    config.cleanCommand = "";
+    config.comment = false;
+    config.historyBranch = "";
+    config.backfill = "";
+    if (local.runs) config.runs = local.runs;
+  }
   if (config.backfill && !config.historyBranch) {
     throw new Error("backfill needs a history-branch to record into");
   }
@@ -285,8 +335,6 @@ const main = async () => {
     process.exit(1);
   }, config.timeoutMs).unref();
 
-  const workspace = process.env["GITHUB_WORKSPACE"] ?? process.cwd();
-
   // decided before anything is built, so the run says up front that it will
   // report head alone - and, more to the point, so a workspace that must not
   // be written to is never cleaned or worktree'd into
@@ -298,6 +346,7 @@ const main = async () => {
   }
 
   const logBreakdown = (label: string, results: RowResult[]) => {
+    if (local && !local.verbose) return;
     for (const r of results) {
       if (r.error) {
         console.log(`[true-site-size] ${label} / ${r.name}: ${r.error}`);
@@ -387,7 +436,7 @@ const main = async () => {
   };
   const cacheDir =
     process.env["TRUE_SITE_SIZE_CACHE_DIR"] ??
-    (process.env["GITHUB_ACTIONS"] ?
+    (process.env["GITHUB_ACTIONS"] || local ?
       join(homedir(), ".true-site-size-cache")
     : null);
 
@@ -396,7 +445,11 @@ const main = async () => {
   // ancestor node_modules/.bin, pnpm's pnpm-workspace.yaml (and with it the
   // packageManager pin it governs by) - would otherwise come from head and leak
   // into the base's build
-  const baseDir = join(process.env["RUNNER_TEMP"] ?? tmpdir(), "true-site-size-base");
+  const baseDir = join(
+    process.env["RUNNER_TEMP"] ?? tmpdir(),
+    // on a developer's machine, other runs may be going
+    local ? `true-site-size-base-${process.pid}` : "true-site-size-base",
+  );
 
   // optionally clear head's build state from the workspace before the first
   // base build, for builds that reach the workspace by other means. Run once:
@@ -411,7 +464,7 @@ const main = async () => {
 
   // the github event payload supplies the PR's base ref (the default to
   // compare against) and its number (for commenting)
-  const eventPath = process.env["GITHUB_EVENT_PATH"];
+  const eventPath = local ? undefined : process.env["GITHUB_EVENT_PATH"];
   const event =
     eventPath && existsSync(eventPath) ?
       JSON.parse(await import("node:fs").then((fs) => fs.readFileSync(eventPath, "utf8")))
@@ -503,7 +556,11 @@ const main = async () => {
   }
 
   console.log("[true-site-size] measuring head...");
-  const { results: head, disk: headDisk } = await buildAndMeasure(workspace, config);
+  const { results: head, disk: headDisk } = await buildAndMeasure(workspace, {
+    ...config,
+    ...(local && !local.install && { installCommand: "" }),
+    ...(local && !local.build && { buildCommand: "" }),
+  });
   logBreakdown("head", head);
   if (headDisk) {
     console.log(
@@ -563,10 +620,20 @@ const main = async () => {
     // `git describe` name the ref relative to the nearest release tag (eg
     // main -> v1.4.0-4-gabc123); the build only needs the tip
     try {
-      gitFetch(`--tags --depth=100 origin ${at}`, workspace);
-      base.sha = execSync("git rev-parse FETCH_HEAD", { cwd: workspace })
-        .toString()
-        .trim();
+      if (local) {
+        base.sha = resolveLocalBase(workspace, at);
+        if (!base.sha) {
+          base.error = `no "${ref}" in this repo - is it spelt right, or not fetched yet?`;
+          base.results = null;
+          base.disk = null;
+          return base;
+        }
+      } else {
+        gitFetch(`--tags --depth=100 origin ${at}`, workspace);
+        base.sha = execSync("git rev-parse FETCH_HEAD", { cwd: workspace })
+          .toString()
+          .trim();
+      }
     } catch {
       console.warn(`[true-site-size] could not fetch base ref "${ref}"`);
       base.error = `could not fetch ref "${ref}" - does it exist on origin?`;
@@ -576,7 +643,7 @@ const main = async () => {
     }
     try {
       if (label === undefined) {
-        base.describe = execSync("git describe --tags FETCH_HEAD", {
+        base.describe = execSync(`git describe --tags ${base.sha}`, {
           cwd: workspace,
         })
           .toString()
@@ -616,7 +683,11 @@ const main = async () => {
     }
 
     const cacheFile =
-      cacheDir ? join(cacheDir, `base-${base.sha}-${configHash}.json`) : null;
+      cacheDir ?
+        // a runner's cache is short-lived, but a developer's outlasts updates
+        // to chrome and to this, which the store key also covers
+        join(cacheDir, `base-${base.sha}-${local ? storeKey : configHash}.json`)
+      : null;
     // the cache holds { results, disk }; a bare array is a pre-disk entry the
     // configHash bump should already exclude, but tolerate it as a miss
     const cached =
@@ -696,7 +767,17 @@ const main = async () => {
       label: "stack parent",
     }));
   if (belowBase) bases.push(belowBase);
-  for (const ref of compareRefs) {
+  if (local && !local.bases && !config.baseRefs.length && !baseSkippedReason) {
+    const point = branchPoint(workspace);
+    if (point) {
+      bases.push(await measureBaseRef(point.label, { at: point.sha, label: point.label }));
+    } else {
+      console.warn(
+        "[true-site-size] no default branch found to compare against - name a ref with --base",
+      );
+    }
+  }
+  for (const ref of (!baseSkippedReason && local?.bases) || compareRefs) {
     bases.push(await measureBaseRef(ref));
   }
 
@@ -867,7 +948,14 @@ const main = async () => {
     limits,
     historySection,
   });
-  console.log(body);
+  if (local) {
+    console.log(
+      `\n${formatText(head, bases, { ...config, headDisk, limits })}\n`,
+    );
+    if (local.markdown) writeFileSync(local.markdown, body);
+  } else {
+    console.log(body);
+  }
 
   // an explicit pr-number wins (eg a push-to-main run updating an open release
   // PR); otherwise comment on the PR that triggered the run
@@ -884,7 +972,7 @@ const main = async () => {
   }
 
   // expose results for downstream steps
-  const summaryPath = process.env["GITHUB_STEP_SUMMARY"];
+  const summaryPath = local ? undefined : process.env["GITHUB_STEP_SUMMARY"];
   if (summaryPath) {
     await import("node:fs").then((fs) => fs.appendFileSync(summaryPath, body));
   }
@@ -908,6 +996,11 @@ const main = async () => {
     process.exitCode = 1;
   }
   for (const check of limits) {
+    if (local) {
+      // the terminal report has already said how each stands
+      if (limitFailed(check)) process.exitCode = 1;
+      continue;
+    }
     const exact = `${check.bytes === null ? "" : `${check.bytes} bytes, `}limit ${check.maxBytes} bytes`;
     if (limitFailed(check)) {
       console.error(
@@ -923,6 +1016,6 @@ const main = async () => {
 };
 
 main().catch((e) => {
-  console.error(e);
+  console.error(local && !local.verbose ? `true-site-size: ${(e as Error).message}` : e);
   process.exit(1);
 });

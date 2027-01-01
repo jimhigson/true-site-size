@@ -179,6 +179,25 @@ export interface BaseRef {
 /** a parsed compression level: a number, the literal "max", or null (default) */
 export type CompressionLevel = string | null;
 
+/** what the local command was asked for, handed from cli to main */
+export interface LocalOptions {
+  /** the top of the repo being measured */
+  workspace: string;
+  /** refs to compare against; unset leaves it to the config file, or to where
+   *  the branch left the default branch */
+  bases?: string[];
+  /** a config file other than the usual one */
+  configFile?: string;
+  /** run install-command in the checkout too, not only for the bases */
+  install: boolean;
+  /** run build-command in the checkout, rather than measure what's built */
+  build: boolean;
+  runs?: number;
+  /** also write the comment's markdown here */
+  markdown?: string;
+  verbose: boolean;
+}
+
 /** the config object assembled in main from the action inputs */
 export interface Config {
   steps: JourneyStep[];
